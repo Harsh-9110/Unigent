@@ -1,0 +1,192 @@
+{
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "count_per_seed": 100000,
+  "flags": "-std=c++20 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror",
+  "hardware": {
+    "affinity": [
+      0
+    ],
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "interpreter": "CPython",
+    "kernel": "6.18.64",
+    "machine": "x86_64",
+    "os": "Linux",
+    "python": "3.12.16",
+    "visible_cpus": 9
+  },
+  "pooled": {
+    "cpp": {
+      "batch_ns": 69035398,
+      "commands_per_second": 7242661,
+      "p50_ns": 104,
+      "p95_ns": 197,
+      "p99_ns": 274
+    },
+    "python": {
+      "batch_ns": 991841259,
+      "commands_per_second": 504112,
+      "p50_ns": 1115,
+      "p95_ns": 2374,
+      "p99_ns": 3840
+    }
+  },
+  "source_sha256": "f8cd5faa99bb34b367eccf9db7325262a9f5566a29b169e10fb615a817cc2c81",
+  "total_trades": 157209,
+  "trials": [
+    {
+      "cpp": {
+        "batch_ns": 11241680,
+        "commands_per_second": 8895467,
+        "p50_ns": 102,
+        "p95_ns": 193,
+        "p99_ns": 263
+      },
+      "input_sha256": "c8d100625b801e5f5ab7f7696c501ca5363b705ce209ec4c17251af635c4fbb0",
+      "operations": {
+        "A": 56257,
+        "C": 24343,
+        "M": 19400
+      },
+      "order": [
+        "python",
+        "cpp"
+      ],
+      "python": {
+        "batch_ns": 202529603,
+        "commands_per_second": 493754,
+        "p50_ns": 1114,
+        "p95_ns": 2368,
+        "p99_ns": 3953
+      },
+      "resting": 6,
+      "seed": 101,
+      "trades": 31567,
+      "trades_sha256": "fe3d9a6c3a6720b9541d016e8e9e02eead58ca75dcf338d7f5b80cc9ada14f37",
+      "transcript_sha256": "8610c59ffcfaed0edd7815d0b6c7c104faedc86be9446d59c937f33d593e35ac"
+    },
+    {
+      "cpp": {
+        "batch_ns": 11196965,
+        "commands_per_second": 8930991,
+        "p50_ns": 103,
+        "p95_ns": 194,
+        "p99_ns": 272
+      },
+      "input_sha256": "63d980449887d96a53e9e9d7f8b2fff87ab631ddd1dd2a4bad62a9a5ccad8187",
+      "operations": {
+        "A": 56031,
+        "C": 24343,
+        "M": 19626
+      },
+      "order": [
+        "cpp",
+        "python"
+      ],
+      "python": {
+        "batch_ns": 199307477,
+        "commands_per_second": 501737,
+        "p50_ns": 1108,
+        "p95_ns": 2304,
+        "p99_ns": 3608
+      },
+      "resting": 2,
+      "seed": 202,
+      "trades": 31406,
+      "trades_sha256": "32a94b0ef9706b37f00eb40ca4e63af6f113f24924a42e74709128ac51ab9348",
+      "transcript_sha256": "e8e169350155356a3db165e536485a92f76ed3b9da607a97d753ff57a084f851"
+    },
+    {
+      "cpp": {
+        "batch_ns": 13915414,
+        "commands_per_second": 7186275,
+        "p50_ns": 103,
+        "p95_ns": 196,
+        "p99_ns": 271
+      },
+      "input_sha256": "9a14a04c691b0c35d9fa9fc0c50b28a31bee15b2dd9989ea18adef3e77826788",
+      "operations": {
+        "A": 55898,
+        "C": 24425,
+        "M": 19677
+      },
+      "order": [
+        "python",
+        "cpp"
+      ],
+      "python": {
+        "batch_ns": 179441353,
+        "commands_per_second": 557285,
+        "p50_ns": 1112,
+        "p95_ns": 2298,
+        "p99_ns": 3402
+      },
+      "resting": 3,
+      "seed": 303,
+      "trades": 31171,
+      "trades_sha256": "b7a0dbe89bd7960c8eb54b3fd5063db7b02eca40e004f1dd46c2126eecfe3bf4",
+      "transcript_sha256": "189638c87c11163e506bcfd0068a35b350fef8dca1657750c84a966d8daeeacb"
+    },
+    {
+      "cpp": {
+        "batch_ns": 19636126,
+        "commands_per_second": 5092654,
+        "p50_ns": 104,
+        "p95_ns": 198,
+        "p99_ns": 278
+      },
+      "input_sha256": "d4eac18b3d3622927dddf4ad36e76fa2aa071f3f37a6646a15cf95e7c7b76945",
+      "operations": {
+        "A": 55969,
+        "C": 24310,
+        "M": 19721
+      },
+      "order": [
+        "cpp",
+        "python"
+      ],
+      "python": {
+        "batch_ns": 200257996,
+        "commands_per_second": 499355,
+        "p50_ns": 1119,
+        "p95_ns": 2447,
+        "p99_ns": 4307
+      },
+      "resting": 8,
+      "seed": 404,
+      "trades": 31352,
+      "trades_sha256": "ac21f2f066c8927460d4eda1cb9a08c1f2b35426889915546f7a5374523a413c",
+      "transcript_sha256": "49ff71cb89eaf9beff55580107a1380d21aafeb71a17dad160e8bf47105df6a3"
+    },
+    {
+      "cpp": {
+        "batch_ns": 13045213,
+        "commands_per_second": 7665647,
+        "p50_ns": 105,
+        "p95_ns": 203,
+        "p99_ns": 285
+      },
+      "input_sha256": "4444d70954d7e58687d7ec4bbb52018e9320d11a936054067956de54a07fe479",
+      "operations": {
+        "A": 56168,
+        "C": 24130,
+        "M": 19702
+      },
+      "order": [
+        "python",
+        "cpp"
+      ],
+      "python": {
+        "batch_ns": 210304830,
+        "commands_per_second": 475500,
+        "p50_ns": 1122,
+        "p95_ns": 2454,
+        "p99_ns": 4375
+      },
+      "resting": 11,
+      "seed": 505,
+      "trades": 31713,
+      "trades_sha256": "c8e3bc9e1da997789a5af56ec2066503748d067a44e75594d1d9fadd20be2dfc",
+      "transcript_sha256": "dc7846757eaff4a314b4e74589b4c90caef06f798f2841e404e9eecada5cc0b6"
+    }
+  ]
+}

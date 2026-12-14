@@ -142,3 +142,34 @@ def test_extremes_and_bad_input(native: Path) -> None:
             [native], input=f"A 1 B 20 1\n{bad}\n".encode(), capture_output=True
         )
         assert result.returncode == 2 and not result.stdout
+
+
+def test_deep_sweep_across_fifty_levels(native: Path) -> None:
+    commands = [Command.add(i, "B", 10000 + i % 50, 2) for i in range(1, 5001)]
+    commands.extend(Command.cancel(i) for i in range(3, 5001, 3))
+    commands.extend(Command.modify(i, 10070, 3) for i in range(1, 5001, 5))
+    commands.append(Command.add(5001, "S", 10000, 20000))
+    actual = subprocess.check_output([native], input=wire(commands), timeout=30)
+    assert actual == replay(commands)
+    trades = [row for row in actual.splitlines() if row.startswith(b"T ")]
+    assert len(trades) == 3334
+    assert trades[:2] == [b"T 7667 1 5001 10070 3", b"T 7667 11 5001 10070 3"]
+    assert actual.endswith(b"S 7667 S 10000 5001 12665\n")
+
+
+def test_published_trade_digest(native: Path) -> None:
+    import json
+    from hashlib import sha256
+
+    from benchmarks.workload import generate
+
+    record = json.loads((ROOT / "benchmarks/results.json").read_text())
+    trial = record["trials"][0]
+    cmds = generate(trial["seed"], record["count_per_seed"])
+    data = wire(cmds)
+    assert sha256(data).hexdigest() == trial["input_sha256"]
+    output = subprocess.check_output([native], input=data, timeout=30)
+    assert output == replay(cmds)
+    assert sha256(output).hexdigest() == trial["transcript_sha256"]
+    trades = b"".join(row for row in output.splitlines(True) if row.startswith(b"T "))
+    assert sha256(trades).hexdigest() == trial["trades_sha256"]
