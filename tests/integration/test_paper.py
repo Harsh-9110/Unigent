@@ -1,0 +1,241 @@
+import os
+import sqlite3
+import subprocess
+import sys
+from dataclasses import replace
+from datetime import timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from src.paper.broker import PaperBroker
+from src.paper.feed import ReplayFeed
+from src.paper.store import IntegrityError, StaleWriter
+
+from src.backtest.engine import run
+from src.data.market import load
+from src.data.records import Market
+from src.data.synthetic import generate
+from src.execution.charges import Schedule
+from src.execution.exchange import Config
+from src.execution.orders import State
+from src.risk.gateway import Limits
+from src.strategy.interface import BuyAndHold, MovingAverage
+
+CFG = Config(participation_bps=10, buy_fee=1)
+MARKET = load(generate(42))
+FEED = ReplayFeed(MARKET)
+
+
+def broker(path: Path) -> PaperBroker:
+    return PaperBroker(path, "test", FEED, BuyAndHold(), CFG)
+
+
+def test_stale_clock_cancels_before_fill_and_persists(tmp_path: Path) -> None:
+    db = tmp_path / "paper.db"
+    with broker(db) as p:
+        p.send(FEED[0])
+        assert p.balance.available < CFG.cash
+        late = FEED[1].at + timedelta(seconds=301)
+        p.control("tick", "deadline", late)
+        assert p.halt == "STALE" and not p.fresh
+        assert p.balance.available == CFG.cash and not p.open_orders
+    with broker(db) as p:
+        assert p.halt == "STALE"
+        assert not p.control("reset", "too-early")
+        p.send(FEED[1], received=late)
+        assert not p.result().fills and not p.fresh
+        p.send(FEED[2])
+        assert p.fresh and p.halt == "STALE"
+        assert p.control("reset", "reviewed")
+        assert not p.halt
+
+
+def test_duplicate_frames_survive_restart_and_conflicts_latch(tmp_path: Path) -> None:
+    db = tmp_path / "db"
+    with broker(db) as p:
+        for frame in FEED[:3]:
+            assert p.send(frame)
+        digest = p.result().digest
+        assert not p.send(FEED[1])
+        assert p.result().digest == digest
+    with broker(db) as p:
+        assert not p.send(FEED[1])
+        assert p.result().digest == digest
+        assert not p.send(replace(FEED[1], bars=FEED[1].bars[:1]))
+        assert p.halt == "CONFLICT"
+        assert not p.control("reset", "unsafe")
+    with broker(db) as p:
+        assert p.halt == "CONFLICT"
+
+
+def test_disconnect_requires_reconnect_fresh_data_and_manual_reset(tmp_path: Path) -> None:
+    db = tmp_path / "db"
+    with broker(db) as p:
+        p.send(FEED[0])
+        assert p.control("disconnect", "lost")
+        assert not p.connected and not p.open_orders
+        assert not p.send(FEED[1])
+        assert p.cursor == 1
+    with broker(db) as p:
+        assert not p.connected and p.halt == "DISCONNECTED"
+        p.control("reconnect", "online")
+        assert not p.control("reset", "early")
+        p.send(FEED[1])
+        assert p.halt and p.control("reset", "manual")
+        assert not p.result().fills
+
+
+def test_kill_wins_at_boundary_does_not_unwind_prior_fills(tmp_path: Path) -> None:
+    path = tmp_path / "db"
+    with broker(path) as p:
+        p.send(FEED[0])
+        p.control("kill", "panic", FEED[1].at)
+        assert not p.control("kill", "panic", FEED[1].at)
+        p.send(FEED[1])
+        assert p.halt == "KILL" and not p.result().fills
+        assert all(o.state == State.CANCELLED for o in p.result().orders)
+    with broker(path) as p:
+        assert p.halt == "KILL" and not p.open_orders
+    with broker(tmp_path / "post") as p:
+        p.replay(2)
+        positions = p.balance.positions
+        p.control("kill", "panic")
+        assert positions and positions == p.balance.positions
+
+
+def test_restart_reduces_facts_without_rematching(tmp_path: Path) -> None:
+    db = tmp_path / "db"
+    expected = run(MARKET, MovingAverage(), Config(), charges=Schedule.read())
+
+    def open_paper() -> PaperBroker:
+        return PaperBroker(db, "ma", FEED, MovingAverage(), Config(), charges=Schedule.read())
+
+    with open_paper() as p:
+        p.replay(42)
+    with (
+        patch.object(MovingAverage, "on_close", side_effect=AssertionError("strategy replayed")),
+        patch("src.backtest.engine.match", side_effect=AssertionError("rematched")),
+    ):
+        with open_paper() as p:
+            p.reconcile()
+            assert p.cursor == 42
+    with open_paper() as p:
+        p.replay()
+        assert p.result().encode() == expected.encode()
+        p.reconcile()
+
+
+def test_hard_process_exit_between_fill_insert_and_postings(tmp_path: Path) -> None:
+    db = tmp_path / "crash.db"
+    with broker(db) as p:
+        p.send(FEED[0])
+        before = p.result().digest
+    script = """
+import os
+import sys
+from pathlib import Path
+from sqlalchemy import event
+from src.data.market import load
+from src.data.synthetic import generate
+from src.execution.exchange import Config
+from src.strategy.interface import BuyAndHold
+from src.paper.broker import PaperBroker
+from src.paper.feed import ReplayFeed
+feed=ReplayFeed(load(generate(42)))
+p=PaperBroker(Path(sys.argv[1]),"test",feed,BuyAndHold(),Config(participation_bps=10,buy_fee=1))
+@event.listens_for(p.store.engine,"after_cursor_execute")
+def crash(conn,cursor,statement,params,ctx,many):
+    if "INSERT INTO paper_fills" in statement:
+        os._exit(76)
+p.send(feed[1])
+"""
+    proc = subprocess.run([sys.executable, "-c", script, str(db)], timeout=30, check=False)
+    assert proc.returncode == 76
+    with broker(db) as p:
+        assert p.cursor == 1 and p.result().digest == before
+        p.send(FEED[1])
+        assert p.result().fills
+    with broker(db) as p:
+        assert not p.send(FEED[1])
+        p.replay()
+        assert p.result().digest == run(MARKET, BuyAndHold(), CFG).digest
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "DELETE FROM paper_batches WHERE revision=2",
+        "UPDATE paper_fills SET payload='{}'",
+        "DELETE FROM paper_postings",
+        "UPDATE paper_runs SET projection='{}'",
+    ],
+)
+def test_corruption_refuses_restart(tmp_path: Path, sql: str) -> None:
+    db = tmp_path / "db"
+    with broker(db) as p:
+        p.replay(3)
+    with sqlite3.connect(db) as conn:
+        assert conn.execute(sql).rowcount > 0
+    with pytest.raises(IntegrityError):
+        broker(db)
+
+
+def test_stale_writer_and_changed_config_cannot_overwrite_kill(tmp_path: Path) -> None:
+    path = tmp_path / "db"
+    with broker(path) as a, broker(path) as b:
+        a.control("kill", "stop")
+        with pytest.raises(StaleWriter):
+            b.send(FEED[0])
+    with pytest.raises(IntegrityError):
+        PaperBroker(path, "test", FEED, BuyAndHold(), Config())
+    with broker(path) as p:
+        assert p.halt == "KILL" and p.cursor == 0
+
+
+def test_late_packets_and_missing_sessions_fail_closed(tmp_path: Path) -> None:
+    with broker(tmp_path / "db") as p:
+        p.send(FEED[0])
+        p.send(FEED[1], received=FEED[1].at + timedelta(hours=1))
+        assert p.halt == "STALE" and not p.result().fills
+    with broker(tmp_path / "gap") as p:
+        p.send(FEED[0])
+        assert not p.send(FEED[2])
+        assert p.halt == "GAP" and not p.open_orders
+
+
+def test_fee_alone_hits_loss_cap_and_blocks_strategy(tmp_path: Path) -> None:
+    bars = tuple(
+        replace(b, open=1000, close=1000, high=1000, low=1000, volume=100)
+        for b in MARKET.bars[:6]
+        if b.instrument_id == "LAB1"
+    )
+    feed = ReplayFeed(Market(bars, ()))
+    with PaperBroker(
+        tmp_path / "loss",
+        "x",
+        feed,
+        BuyAndHold(),
+        Config(buy_fee=1),
+        limits=Limits(daily_loss_paise=10),
+    ) as p:
+        p.replay(2)
+        assert p.halt == "DAILY_LOSS"
+        assert not p.control("reset", "early")
+        p.send(feed[2])
+        assert p.halt and p.control("reset", "manual")
+
+
+def test_configured_database_roundtrip(tmp_path: Path) -> None:
+    url = os.environ.get("UNIGENT_TEST_DB")
+    target: str | Path = url or tmp_path / "local"
+    from uuid import uuid4
+
+    name = uuid4().hex
+    with PaperBroker(target, name, FEED, BuyAndHold(), CFG) as p:
+        p.replay(3)
+        digest = p.result().digest
+    with PaperBroker(target, name, FEED, BuyAndHold(), CFG) as p:
+        assert p.result().digest == digest
+        assert not p.send(FEED[1])
+        p.reconcile()
