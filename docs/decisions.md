@@ -35,3 +35,10 @@ The owner delegated five choices before Phase 1. Record the following defaults i
 ## Phase 3 · Research and estimated charges
 
 Use the dated Zerodha delivery example in [the research protocol](research.md), with a separate check on eligible fills before posting. Retain per-share charges only for direct synthetic unit tests. Select moving-average parameters at 1× on expanding past data and freeze the choice before all cost and delay scenarios. Record every CLI study and child simulation in an append-only local SQLite registry. Save the final fifth for an explicit, single-use batch. Use a fresh, longer fictional dataset because Phase 2 already examined the full short sample.
+
+## Phase 4 · Durable daily paper sessions
+
+- Use the same session engine and risk gateway for historical backtests and paper replay. Use recorded time and a pinned feed, so changing CPU speed or pausing the process cannot change fills.
+- SQLAlchemy Core supports local SQLite and loopback PostgreSQL. Keep the complete event batch, account head, fills and postings in one transaction. Compare revisions for ordinary writes. Lock and reread the latest account before an emergency stop.
+- Reconstruct from committed events and verified input. Reject a changed run definition or inconsistent checkpoint. Limit restart to the built-in stateless strategies until a versioned state contract exists.
+- Preserve the last fresh closing equity across outages. Clear a halt only by a recorded reset after checking freshness, connectivity, loss and reconciliation. See the [paper guide](paper.md) for the illustrative limits and drills.

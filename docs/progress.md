@@ -41,3 +41,11 @@ The trace records the final state and completed postings. It cannot yet restart 
 Implemented dated, itemised charges, volume-constrained repricing, independent walk-forward folds, a one-shot test claim, experiment records, full account metrics and benchmark comparisons. Run `make research` to reproduce [the validation results](validation.md). No real market observations or capital were used. The final test remains locked. Think of the last block as a sealed exam paper. Reviewing it before choosing the strategy would invalidate the exam.
 
 The rates are sourced, although exact statement reconciliation, separate settlement calendars and terminal liquidation costs remain outside the example.
+
+## Phase 4 · Risk and paper recovery
+
+Implemented account limits, kill, disconnect, clock controls, daily replay, transactional storage and restart. Release test 5 now covers stale or duplicate frames, lost connectivity, process death between a fill and its postings, and recovery from committed events. Additional checks cover corrupt rows, competing writers and loss limits during outages.
+
+Run `make paper COUNT=12`, `make paper` and `make paper ACTION=reconcile`. The [paper guide](paper.md) records the identical final hashes of resumed and uninterrupted simulations. Think of a transfer between two bank accounts. The debit and credit must survive together or both disappear. A simulated fill and its ledger postings follow the same rule.
+
+The replay uses a recorded clock. There is no live feed, broker connection, web control panel or independent broker statement reconciliation.

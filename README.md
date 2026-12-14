@@ -1,6 +1,6 @@
 # Unigent
 
-A local research lab for Indian cash equities. **Phase 3 compares simulated strategies after estimated Indian delivery charges.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
+A local research lab for Indian cash equities. **Phase 4 adds restartable daily paper replay and account controls.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
 
 ## Quick start
 
@@ -14,6 +14,9 @@ make dev SEED=42
 make backtest SEED=42
 make backtest SEED=42 STRATEGY=hold
 make research
+make paper COUNT=12
+make paper
+make paper ACTION=reconcile
 ```
 
 On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locked python -m src.data inspect --seed 42`. The CLI works from the project root.
@@ -27,6 +30,7 @@ On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locke
 | `make dev` | Runs the local data inspector with a DuckDB summary. It exits after printing the table. No port is opened. |
 | `make backtest` | Runs the moving-average fixture. Use STRATEGY=hold for buy-and-hold. Use CONFIG to select another simulation TOML. |
 | `make research` | Run four walk-forward folds, compare 0×, 1× and 2× costs and freeze the selection. The last fifth stays locked. |
+| `make paper` | Start or resume [durable paper replay](docs/paper.md). Use ACTION=status to inspect the account or ACTION=kill COMMAND_ID=stop-1 to halt it. |
 
 ## Research and test access
 
@@ -54,16 +58,18 @@ The standalone backtest fixtures use ten shares per instrument. Research uses eq
 
 ### Verify the release checks
 
-Read [the six hand calculations](docs/worked_examples.md) and run `uv run --locked pytest -q tests/integration/test_worked.py tests/property/test_release.py tests/unit/test_orders.py tests/integration/test_cli.py`.
+Read [the six hand calculations](docs/worked_examples.md) and run `uv run --locked pytest -q tests/integration/test_worked.py tests/property/test_release.py tests/unit/test_orders.py tests/integration/test_cli.py tests/unit/test_gateway.py tests/integration/test_paper.py`.
 
 | Requirement | Evidence |
 | --- | --- |
 | 1. No future information | Change future prices, volume and corporate actions, truncate the data and compare every earlier event. |
 | 2. Funding and timing | Reject unowned shares, duplicate spending and early fills. Check partial expiry, delayed publication and simultaneous symbols. |
 | 3. Ledger accuracy | Hypothesis compares each session with an independent per-share FIFO model. Rebuild account totals from balanced postings. |
+| 4. Partial fills and fees | Compare the hand-calculated trades with executed quantities, cash, fee postings and expired remainders. |
+| 5. Recovery | Interrupt a fill with a hard process exit, replay duplicates, simulate stale and disconnected feeds, and corrupt saved rows. Check the recovered state and the kill latch. |
 | 6. Replay | Compare canonical bytes and SHA-256 in repeated runs, reordered inputs and independent CLI processes in different timezones. |
 
-The simulator has no live clock, durable crash recovery, real settlement schedule, loss-limit gateway, feed watchdog or kill switch. A missing mark for a held or pending instrument stops the simulation. Only use trusted Python strategies. The snapshot boundary is not a sandbox for untrusted code.
+The simulator uses a recorded clock and a simplified settlement schedule. The [paper controls](docs/paper.md) work on session boundaries. No background service monitors a live feed. A missing mark for a held or pending instrument stops the simulation. Only use trusted Python strategies. The snapshot boundary is not a sandbox for untrusted code.
 
 ### Reproduce a corporate action by hand
 
