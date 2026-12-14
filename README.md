@@ -1,6 +1,6 @@
 # Unigent
 
-A local research lab for Indian cash equities. **Phase 1 imports and checks daily market data.** It produces raw price and corporate action tables, a point-in-time signal view and a verifiable dataset manifest. It has no broker connection, strategy runner or order execution.
+A local research lab for Indian cash equities. **Phase 2 runs simulated daily orders against validated data.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
 
 ## Quick start
 
@@ -11,6 +11,8 @@ make setup
 make check
 make ingest SEED=42
 make dev SEED=42
+make backtest SEED=42
+make backtest SEED=42 STRATEGY=hold
 ```
 
 On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locked python -m src.data inspect --seed 42`. The CLI works from the project root.
@@ -22,7 +24,38 @@ On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locke
 | `make ingest` | Generates 142 synthetic bars across 71 sessions and two instruments, then validates and writes the snapshot. |
 | `make ingest INPUT=examples/valid` | Imports the small four-session example. Set `STORE` to choose the output directory. |
 | `make dev` | Runs the local data inspector with a DuckDB summary. It exits after printing the table. No port is opened. |
-| `make backtest` | Verifies input readiness, then deliberately exits with status 2 because simulation is outside Phase 1. |
+| `make backtest` | Runs the moving-average fixture. Use STRATEGY=hold for buy-and-hold. Use CONFIG to select another simulation TOML. |
+
+## Run and audit a simulation
+
+On PowerShell use `uv run --locked python -m src.data backtest --seed 42 --strategy ma`. For an existing dataset replace DATASET_PATH in `uv run --locked python -m src.data backtest --bundle DATASET_PATH --strategy hold`. Use the directory of a sealed dataset, including the digest as its last path component. You can also pass a private CSV folder with `make backtest INPUT=private/my-sample`. All fees and settlement assumptions remain synthetic even on historical prices.
+
+The default [simulation configuration](configs/simulation.toml) uses ₹1,00,000, integer paise, fictional per-share charges and a one-paisa tick. Spread is the full width in basis points. Half applies to each side, plus slippage. Protection is relative to the decision close. Delay counts **extra** sessions after the next eligible session. Participation limits the fraction of daily volume available to an already accepted order. All fields are required. Do not use these inputs to estimate actual Indian broker charges.
+
+The output is a canonical UTF-8 JSON file at `artifacts/datasets/runs/<sha256>.json`. It contains the pinned dataset digest and seed, parameters, events in processing order, all order outcomes, fills, end-of-session balances and signed journal entries. Money is represented as integer paise. Use an integer-preserving reader. Compare file hashes with `sha256sum` or PowerShell's `Get-FileHash`. The source and environment must be held fixed when comparing reruns.
+
+### How a decision becomes a fill
+
+1. Settle prior purchases and sales at the next observed session. Apply effective corporate actions. Cancel outstanding orders before a share-unit change. Dividends stay receivable because these inputs have no payment dates.
+2. Publish a complete session. Only previously accepted orders can match. The next-close proxy consumes volume after the bar becomes available. A late decision that missed the eligible close cancels. A gap beyond protection or zero capacity also cancels. Partial fills expire after one session. The engine never invents a final fill.
+3. Reconcile gross FIFO basis, cash, costs, settlements and P&L after each fill. The journal uses positive debits and negative credits. Cash on hold still belongs to the account. A pending card charge works the same way, reducing spendable money before the account is debited.
+4. A trusted local strategy implements [on_close(view)](src/strategy/interface.py) and returns target whole-share counts by stable instrument ID. Its read-only snapshot includes adjusted price windows, raw closes, ownership and available cash. Optional positive `lookback` limits the history provided. Omitted IDs retain pending orders. A changed target cancels and replaces an outstanding order. An unchanged pending target keeps its original eligibility. Targets are processed in ID order against shared cash.
+5. Each order reserves the worst permitted buy cost and fees, or settled shares and sale fees. It can be rejected for insufficient cash or shares. Sale proceeds and unsettled purchases remain locked until settlement.
+
+The fixtures use ten shares per instrument. Buy-and-hold submits a single initial target. The moving-average fixture targets ten when the three-session average exceeds the ten-session average, otherwise zero, after warm-up. These are deterministic engineering examples. Their results on fictional prices provide no evidence of investment performance.
+
+### Verify the release checks
+
+Read [the six hand calculations](docs/worked_examples.md) and run `uv run --locked pytest -q tests/integration/test_worked.py tests/property/test_release.py tests/unit/test_orders.py tests/integration/test_cli.py`.
+
+| Requirement | Evidence |
+| --- | --- |
+| 1. No future information | Change future prices, volume and corporate actions, truncate the data and compare every earlier event. |
+| 2. Funding and timing | Reject unowned shares, duplicate spending and early fills. Check partial expiry, delayed publication and simultaneous symbols. |
+| 3. Ledger accuracy | Hypothesis compares each session with an independent per-share FIFO model. Rebuild account totals from balanced postings. |
+| 6. Replay | Compare canonical bytes and SHA-256 in repeated runs, reordered inputs and independent CLI processes in different timezones. |
+
+Phase 2 has no live clock, durable crash recovery, real settlement schedule, loss-limit gateway, feed watchdog or kill switch. A missing mark for a held or pending instrument stops the simulation. Only use trusted Python strategies. The snapshot boundary is not a sandbox for untrusted code.
 
 ### Reproduce a corporate action by hand
 
@@ -45,7 +78,7 @@ Create a folder under `private/` following [the fictional example](examples/vali
 
 The bars reader also projects `TradDt,TckrSymb,SctySrs,OpnPric,HghPric,LwPric,ClsPric,TtlTradgVol` from a UDiFF-style CSV with extra columns. This mapping was tested with synthetic rows. Prepare an EQ-only slice matching the metadata, one header and ISO session dates. Full mixed-series exchange ZIPs are outside this importer. Keep the original [NSE reports](https://www.nseindia.com/all-reports) private and check [usage terms](https://www.nseindia.com/market-data/nse-data-policy). The importer hashes the four supplied CSVs, not an upstream archive.
 
-**Adjustment rules.** Signal history includes only bars published by the cutoff. It applies actions backward across earlier sessions only once their ex-date bar is available and their announcement is known. The factors are old/new for splits, old/(old + extra) for bonuses and (prior raw close − cash)/prior raw close for dividends. Intermediate factors use exact fractions and adjusted signal prices use Decimal. Only raw prices belong in future fills and accounting. No portfolio entitlements, tax or settlement postings are simulated here.
+**Adjustment rules.** Signal history includes only bars published by the cutoff. It applies actions backward across earlier sessions only once their ex-date bar is available and their announcement is known. The factors are old/new for splits, old/(old + extra) for bonuses and (prior raw close − cash)/prior raw close for dividends. Intermediate factors use exact fractions and adjusted signal prices use Decimal. Only raw prices belong in future fills and accounting. This data view never posts money. The simulator records share changes, sale settlement and dividend receivables separately.
 
 The importer rejects multiple actions for one instrument on one date, unavailable terms at publication, an ex-date without a previous bar and nonpositive dividend-adjusted reference prices. Unexplained close-to-close moves above the configurable [threshold](configs/validation.toml) abort the import. The default 30% is a research filter. Investigate flagged data before changing it. Entirely absent metadata, missing actions below the threshold and inaccurate supplied calendars cannot be discovered reliably from prices alone.
 
@@ -62,6 +95,6 @@ uv run --locked pytest -q tests/integration/test_import.py -k bad_file
 
 Every file in [examples/broken](examples/broken) replaces only `bars.csv` in a temporary copy of the valid example. Tests require a matching error and no published output. The rejected cases cover duplicate bars, invalid OHLC, missing sessions, obsolete symbols, jumps, negative volume, closed sessions and sub-paisa prices.
 
-**Limits.** The initial importer validates a bounded in-memory slice. For large universes, supply smaller windows with sufficient reference history and measure memory first. The synthetic calendar is fictional. The Compose file reserves an optional loopback PostgreSQL service for a later phase. Leave its profile off for data work. There is no dashboard or performance report in this version.
+**Limits.** The initial importer validates a bounded in-memory slice. For large universes, supply smaller windows with sufficient reference history and measure memory first. The synthetic calendar is fictional. The Compose file reserves an optional loopback PostgreSQL service for a later phase. Leave its profile off for data work. The full trace is kept in memory. No dashboard, verified broker fees or performance study is included.
 
 See the [design](docs/design.md), [decision record](docs/decisions.md) and [progress](docs/progress.md).

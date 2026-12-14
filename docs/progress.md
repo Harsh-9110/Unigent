@@ -27,3 +27,11 @@ Implemented the Python 3.12 skeleton, uv lock, Make targets, CI workflow, CSV va
 Run `make setup`, `make check`, `make ingest` and `make dev`. See [the walkthrough](../README.md) for private file contracts. The synthetic fixture exercises 142 bars and three corporate actions. No broker data, credentials, paid subscriptions, actual returns, portfolio ledger, API or UI are included. The optional PostgreSQL profile is unused. The simulator is deferred and `make backtest` exits explicitly after checking data.
 
 Think of the manifest as a seal on a parcel. If a file changes after packing, verification detects that the contents no longer match the seal.
+
+## Phase 2 · Simulated execution
+
+Wrote [six hand-calculated trades](worked_examples.md), committed failing tests, then added the queue, strategy views, exchange, order transitions, reservations, FIFO inventory and balanced journal. The backtest command now runs both fixtures. Release checks 1, 2, 3 and 6 have executable coverage. The tests and assumptions are described in the [README](../README.md).
+
+Run `make setup`, `make check`, `make backtest` and `make backtest STRATEGY=hold`. Seed 42 on the default artificial market produced net changes of −6,440 paise for the moving-average fixture and −4,740 paise for buy-and-hold. The former finished with one open order. These numbers test accounting only.
+
+The trace records the final state and completed postings. It cannot yet restart a paper session after a crash. Settlement timing and charges remain synthetic. Like an outstanding cheque, a receivable can contribute to the account's value before it becomes spendable.

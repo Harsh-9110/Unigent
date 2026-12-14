@@ -23,3 +23,11 @@ The owner delegated five choices before Phase 1. Record the following defaults i
 - Preserve actual prices in integer paise. Build adjusted signal history at a supplied aware cutoff using exact ratios and Decimal. Defer shareholder entitlements and cash movements to the ledger.
 - Use one action per instrument per ex-date until ordering and entitlement rules for combinations have independent test cases. The 3,000 basis point jump threshold is a configurable review policy.
 - Keep development local. Use DuckDB for terminal inspection. The backtest command checks data and fails explicitly until a simulator exists. No live trading path.
+
+## Phase 2 · Historical event engine
+
+- The backtest uses the Phase 1 data loader, synthetic costs, one active order per instrument and an explicit next-eligible-close proxy. A priority queue runs one complete session at a time. Stable instrument order resolves simultaneous requests. A pending order is left open at the end of the input.
+- The trusted strategy interface is synchronous. It receives immutable views of published data only. Built-in windows are bounded. The simulator fixes cash and share holds before any matching and checks each fill against its reservation.
+- Assume settlement at the next observed session for this fixture. This does not model exchange settlement holidays. Dividends accrue on the pre-match position as receivables until a payment model exists. Unsupported fractional lot entitlements stop the run.
+- Positive debits and negative credits must sum to zero per entry. Reconciliation compares journal balances, lot basis, actual cash and gross P&L. Reservations have no postings. Output uses exact JSON integers for local Python consumers. A future browser API must preserve paise beyond JavaScript's safe integer range.
+- The CLI records synthetic source and seed or private input digest, model settings and a canonical trace. Its hash is a replay check within the same code and dependency environment. Durable recovery, a full risk gateway and dated Indian fee schedules remain separate work.
