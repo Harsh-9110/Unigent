@@ -40,12 +40,14 @@ class Result:
     journal: tuple[Entry, ...]
     seed: int | None = None
     source: str = "memory"
+    fee_model: str = "synthetic-per-share-v1"
+    fee_digest: str = ""
+    cost_multiple: int = 1
 
     def encode(self) -> bytes:
         return encode(
             {
                 "schema": 1,
-                "fee_model": "synthetic-per-share-v1",
                 "settlement": "next-observed-session",
                 "execution": "protected-close-v1",
                 **asdict(self),

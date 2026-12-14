@@ -29,10 +29,12 @@ class Hold:
     order: Order
     fee: int
     qty: int
+    budget: int | None = None
 
     @property
     def cash(self) -> int:
-        return self.qty * (self.fee + (self.order.limit if self.order.side == "BUY" else 0))
+        fees = self.fee * self.qty if self.budget is None else self.budget
+        return fees + (self.qty * self.order.limit if self.order.side == "BUY" else 0)
 
 
 @dataclass(frozen=True)
@@ -73,12 +75,14 @@ class Ledger:
         )
         return self.position(i) - self._unsettled.get(i, 0) - reserved
 
-    def reserve(self, order: Order, fee: int) -> None:
+    def reserve(self, order: Order, fee: int, *, budget: int | None = None) -> None:
         if order.order_id in self._seen:
             raise ValueError("DUPLICATE_ID")
         if order.state != State.NEW or type(fee) is not int or fee < 0:
             raise ValueError("invalid hold")
-        h = Hold(order, fee, order.qty)
+        if budget is not None and (type(budget) is not int or budget < 0 or fee):
+            raise ValueError("invalid charge budget")
+        h = Hold(order, fee, order.qty, budget)
         if order.side == "SELL" and order.qty > self.free_shares(order.instrument_id):
             raise ValueError("SHARES")
         if h.cash > self.available:
@@ -111,6 +115,15 @@ class Ledger:
             qty -= take
         return basis
 
+    def fund_fee(self, order_id: str, actual: int) -> bool:
+        h = self._holds[order_id]
+        if type(actual) is not int or actual < 0 or h.budget is None:
+            raise ValueError("invalid actual charge")
+        if actual > h.budget + self.available:
+            return False
+        self._holds[order_id] = replace(h, budget=actual)
+        return True
+
     def post(self, f: Fill) -> bool:
         prior = self._fills.get(f.fill_id)
         if prior is not None:
@@ -125,7 +138,7 @@ class Ledger:
         if (
             (i, f.side, f.step) != (o.instrument_id, o.side, o.eligible)
             or f.qty > h.qty
-            or f.fee != h.fee * f.qty
+            or f.fee != (h.fee * f.qty if h.budget is None else h.budget)
         ):
             raise ValueError("fill does not match reservation")
         if (f.side == "BUY" and f.price > o.limit) or (f.side == "SELL" and f.price < o.limit):
@@ -155,7 +168,9 @@ class Ledger:
         if f.qty == h.qty:
             self.release(f.order_id)
         else:
-            self._holds[f.order_id] = replace(h, qty=h.qty - f.qty)
+            self._holds[f.order_id] = replace(
+                h, qty=h.qty - f.qty, budget=None if h.budget is None else 0
+            )
         self._fills[f.fill_id] = f
         self._check()
         return True

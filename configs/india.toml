@@ -1,0 +1,32 @@
+# Model scope only. End date is the last review date, not a prediction of a rate change.
+version = "zerodha-nse-eq-delivery-v1"
+reviewed = 2026-12-14
+# Resident standard retail delivery, example male primary demat tariff.
+# Rates are integer paise per crore INR of notional (1,000,000,000 paise).
+brokerage = 0
+stt = 1000000
+sebi = 1000
+stamp_buy = 150000
+gst_percent = 18
+dp_sell_paise = 1300
+
+[sources]
+levies = "https://www.nseindia.com/static/invest/first-time-investor-sebi-turnover-fees-stt-other-levies"
+brokerage_gst = "https://zerodha.com/charges/"
+stt = "https://support.zerodha.com/category/account-opening/resident-individual/ri-charges/articles/how-is-the-securities-transaction-tax-stt-calculated"
+dp = "https://support.zerodha.com/category/account-opening/resident-individual/ri-charges/articles/what-do-dp-charges-mean"
+historical_dp = "https://zerodha.com/marketintel/bulletin/391488/revision-in-transactions-charges-from-1st-october-2024"
+
+[[periods]]
+start = 2024-10-01
+end = 2026-02-28
+exchange = 29700
+ipft = 1000
+source = "https://nsearchives.nseindia.com/content/circulars/FA73061.pdf"
+
+[[periods]]
+start = 2026-03-01
+end = 2026-12-14
+exchange = 30699
+ipft = 1
+source = "https://nsearchives.nseindia.com/content/circulars/FA73061.pdf"

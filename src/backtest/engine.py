@@ -1,7 +1,7 @@
 """Offline engine for validated daily data. No API or broker dependencies."""
 
 from collections import defaultdict, deque
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, is_dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_EVEN, localcontext
 from functools import partial
@@ -11,6 +11,7 @@ from types import MappingProxyType
 from src.data.records import Action, Bar, Market
 from src.data.signals import signal_history
 from src.events.queue import Event, Phase, Queue
+from src.execution.charges import CostBook, Schedule
 from src.execution.exchange import Config, match, protection
 from src.execution.orders import Fill, Order, Side, State
 from src.portfolio.ledger import Balance, Ledger
@@ -21,7 +22,8 @@ from .result import Result
 
 
 class _Run:
-    def __init__(self, strategy: Strategy, cfg: Config) -> None:
+    def __init__(self, strategy: Strategy, cfg: Config, costs: CostBook | None) -> None:
+        self.costs = costs
         self.cfg = cfg
         self.strategy = strategy
         self.book = Ledger(cfg.cash)
@@ -109,6 +111,13 @@ class _Run:
         return {i: b.close for i, b in self.bars.items()}
 
     def fill(self, o: Order, f: Fill) -> None:
+        if self.costs:
+            components = self.costs.charge(self.session, o.instrument_id, o.side, f.qty * f.price)
+            f = replace(f, fee=sum(components.values()))
+            if not self.book.fund_fee(o.order_id, f.fee):
+                self.cancel(o, "FEE_CASH")
+                return
+            self.emit("CHARGES", o.instrument_id, fill_id=f.fill_id, components=components)
         state = State.FILLED if f.qty == o.remaining else State.PARTIAL
         changed = o.move(state, qty=f.qty)
         if not self.book.post(f):
@@ -182,7 +191,11 @@ class _Run:
             f"O{signal_seq}", i, side, abs(delta), limit, self.step, self.step + 1 + self.cfg.delay
         )
         self.record(o)
-        reason = review(o, self.book, self.cfg)
+        budget = None
+        if self.costs:
+            upper = protection(self.bars[i].close, "BUY", self.cfg)
+            budget = self.costs.budget(o.side, upper * o.qty)
+        reason = review(o, self.book, self.cfg, budget)
         self.emit(
             "RISK",
             i,
@@ -195,6 +208,8 @@ class _Run:
 
     def session_batch(self, step: int, batch: list[Bar], actions: list[Action]) -> None:
         first = batch[0]
+        if self.costs:
+            self.costs.rules.period(first.session)
         if any(
             b.available_at.tzinfo is None
             or b.close_at.tzinfo is None
@@ -232,11 +247,28 @@ class _Run:
         self.curve.append(self.book.snapshot(self.marks()))
 
 
-def run(market: Market, strategy: Strategy, cfg: Config, *, dataset: str = "") -> Result:
+def run(
+    market: Market,
+    strategy: Strategy,
+    cfg: Config,
+    *,
+    dataset: str = "",
+    charges: Schedule | None = None,
+    multiple: int = 1,
+) -> Result:
     """The input is a Phase 1 validated Market. Never infer a final liquidation."""
     if not market.bars:
         raise ValueError("empty market")
-    engine = _Run(strategy, cfg)
+    if type(multiple) is not int or multiple not in (0, 1, 2):
+        raise ValueError("invalid cost multiplier")
+    cfg = replace(
+        cfg,
+        spread_bps=cfg.spread_bps * multiple,
+        slippage_bps=cfg.slippage_bps * multiple,
+        buy_fee=0 if charges else cfg.buy_fee * multiple,
+        sell_fee=0 if charges else cfg.sell_fee * multiple,
+    )
+    engine = _Run(strategy, cfg, CostBook(charges, multiple) if charges else None)
     parameters: dict[str, object] = (
         asdict(strategy) if is_dataclass(strategy) and not isinstance(strategy, type) else {}
     )
@@ -262,4 +294,7 @@ def run(market: Market, strategy: Strategy, cfg: Config, *, dataset: str = "") -
         tuple(engine.orders.values()),
         tuple(engine.fills),
         tuple(engine.book.journal.entries),
+        fee_model=charges.version if charges else "synthetic-per-share-v1",
+        fee_digest=charges.digest if charges else "",
+        cost_multiple=multiple,
     )
