@@ -15,14 +15,17 @@ from src.execution.charges import CostBook, Schedule
 from src.execution.exchange import Config, match, protection
 from src.execution.orders import Fill, Order, Side, State
 from src.portfolio.ledger import Balance, Ledger
-from src.risk.gateway import review
+from src.risk.gateway import Gateway, Limits
 from src.strategy.interface import Strategy, View
 
 from .result import Result
 
 
-class _Run:
-    def __init__(self, strategy: Strategy, cfg: Config, costs: CostBook | None) -> None:
+class SessionEngine:
+    def __init__(
+        self, strategy: Strategy, cfg: Config, costs: CostBook | None, limits: Limits
+    ) -> None:
+        self.gateway = Gateway(limits)
         self.costs = costs
         self.cfg = cfg
         self.strategy = strategy
@@ -68,8 +71,17 @@ class _Run:
         self.book.release(o.order_id)
         self.record(o.move(State.CANCELLED, reason=reason))
 
+    def cancel_all(self) -> None:
+        for o in list(self.active.values()):
+            self.cancel(o, self.gateway.halt)
+
     def start(self) -> None:
         self.emit("CLOCK", step=self.step)
+        b = next(iter(self.bars.values()))
+        self.gateway.observe(b.close_at, b.available_at, self.at)
+        if not self.gateway.fresh:
+            self.emit("HALT", reason="STALE")
+            self.cancel_all()
         self.book.settle()
         self.emit("SETTLEMENT", cash=self.book.cash)
 
@@ -95,7 +107,7 @@ class _Run:
 
     def execute(self, i: str) -> None:
         o = self.active.get(i)
-        if o is None or self.step < o.eligible:
+        if self.gateway.halt or o is None or self.step < o.eligible:
             return
         b = self.bars[i]
         if self.cutoffs[o.submitted] >= b.close_at:
@@ -104,6 +116,8 @@ class _Run:
         outcome = match(o, b, self.step, self.cfg)
         if isinstance(outcome, str):
             self.cancel(o, outcome)
+        elif outcome.qty * outcome.price > self.gateway.limits.max_order_paise:
+            self.cancel(o, "MAX_ORDER")
         else:
             self.queue.add(Phase.FILL, i, partial(self.fill, o, outcome))
 
@@ -140,6 +154,12 @@ class _Run:
         marks = self.marks()
         balance = self.book.snapshot(marks)
         self.emit("MARK", balance=asdict(balance))
+        previous = self.curve[-1].equity if self.curve else self.cfg.cash
+        if self.gateway.mark(previous, balance.equity):
+            self.emit("HALT", reason="DAILY_LOSS")
+            self.cancel_all()
+        if self.gateway.halt:
+            return
         # Construct an immutable view from the already dispatched prefix only.
         window = {
             i: tuple(
@@ -195,18 +215,21 @@ class _Run:
         if self.costs:
             upper = protection(self.bars[i].close, "BUY", self.cfg)
             budget = self.costs.budget(o.side, upper * o.qty)
-        reason = review(o, self.book, self.cfg, budget)
+        reason = self.gateway.review(o, self.book, self.cfg, self.at, budget, self.bars[i].close)
         self.emit(
             "RISK",
             i,
             order_id=o.order_id,
             signal_seq=signal_seq,
+            budget=budget,
             reason=reason,
             available=self.book.available,
         )
         self.record(o.move(State.REJECTED, reason=reason) if reason else o.move(State.ACK))
 
-    def session_batch(self, step: int, batch: list[Bar], actions: list[Action]) -> None:
+    def session_batch(
+        self, step: int, batch: list[Bar], actions: list[Action], received: datetime | None = None
+    ) -> None:
         first = batch[0]
         if self.costs:
             self.costs.rules.period(first.session)
@@ -223,8 +246,13 @@ class _Run:
             for b in batch
         ):
             raise ValueError("invalid session batch")
-        at = first.available_at.astimezone(UTC)
-        if step and at <= self.at:
+        at = received or first.available_at
+        if at.utcoffset() is None or at < first.available_at:
+            raise ValueError("receipt before availability")
+        at = at.astimezone(UTC)
+        if step and (
+            at < self.at or first.available_at <= next(iter(self.bars.values())).available_at
+        ):
             raise ValueError("nonmonotonic availability")
         self.step, self.at, self.session = step, at, first.session
         self.cutoffs.append(at)
@@ -256,6 +284,7 @@ def run(
     charges: Schedule | None = None,
     multiple: int = 1,
     warmup: Market | None = None,
+    limits: Limits = Limits(),
 ) -> Result:
     """The input is a Phase 1 validated Market. Never infer a final liquidation."""
     if not market.bars:
@@ -271,10 +300,7 @@ def run(
         buy_fee=0 if charges else cfg.buy_fee * multiple,
         sell_fee=0 if charges else cfg.sell_fee * multiple,
     )
-    engine = _Run(strategy, cfg, CostBook(charges, multiple) if charges else None)
-    parameters: dict[str, object] = (
-        asdict(strategy) if is_dataclass(strategy) and not isinstance(strategy, type) else {}
-    )
+    engine = SessionEngine(strategy, cfg, CostBook(charges, multiple) if charges else None, limits)
     actions: dict[date, list[Action]] = defaultdict(list)
     seen: set[str] = set()
     for a in sorted(market.actions, key=lambda x: (x.ex_date, x.instrument_id, x.action_id)):
@@ -296,6 +322,16 @@ def run(
         engine.session_batch(step, list(group), actions.pop(session, []))
     if actions:
         raise ValueError("action without a market session")
+    return result(engine, dataset, multiple)
+
+
+def result(engine: SessionEngine, dataset: str = "", multiple: int = 1) -> Result:
+    strategy = engine.strategy
+    cfg = engine.cfg
+    charges = engine.costs.rules if engine.costs else None
+    parameters: dict[str, object] = (
+        asdict(strategy) if is_dataclass(strategy) and not isinstance(strategy, type) else {}
+    )
     return Result(
         cfg,
         type(strategy).__qualname__,
@@ -309,4 +345,5 @@ def run(
         fee_model=charges.version if charges else "synthetic-per-share-v1",
         fee_digest=charges.digest if charges else "",
         cost_multiple=multiple,
+        limits=engine.gateway.limits,
     )

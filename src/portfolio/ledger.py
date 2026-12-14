@@ -67,6 +67,13 @@ class Ledger:
     def position(self, i: str) -> int:
         return self._shares.get(i, 0)
 
+    def projected_long(self, i: str) -> int:
+        return self.position(i) + sum(
+            h.qty
+            for h in self._holds.values()
+            if h.order.instrument_id == i and h.order.side == "BUY"
+        )
+
     def free_shares(self, i: str) -> int:
         reserved = sum(
             h.qty

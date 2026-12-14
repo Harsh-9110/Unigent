@@ -10,6 +10,7 @@ from src.execution.exchange import Config
 from src.execution.orders import Fill, Order
 from src.portfolio.journal import Entry
 from src.portfolio.ledger import Balance
+from src.risk.gateway import Limits
 
 
 def serialize(value: object) -> str:
@@ -43,6 +44,7 @@ class Result:
     fee_model: str = "synthetic-per-share-v1"
     fee_digest: str = ""
     cost_multiple: int = 1
+    limits: Limits = Limits()
     metrics: dict[str, object] = field(default_factory=dict)
 
     def encode(self) -> bytes:

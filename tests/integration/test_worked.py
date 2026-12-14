@@ -219,7 +219,17 @@ def test_competing_targets_and_late_publication() -> None:
     ]
     assert len(result.fills) == 1 and result.fills[0].instrument_id == "A"
     late = replace(m.bars[0], available_at=m.bars[1].close_at)
-    missed = run(Market((late, m.bars[1]), ()), Plan({0: {"A": 1}}), Config())
+    from src.risk.gateway import Limits
+
+    delayed = Market((late, m.bars[1]), ())
+    stale = run(delayed, Plan({0: {"A": 1}}), Config())
+    assert not stale.orders and any(
+        e.kind == "HALT" and e.data["reason"] == "STALE" for e in stale.events
+    )
+    # Isolate the independent exchange cutoff under a permissive publication policy.
+    missed = run(
+        delayed, Plan({0: {"A": 1}}), Config(), limits=Limits(max_publication_seconds=172800)
+    )
     assert not missed.fills and missed.orders[0].reason == "MISSED_CUTOFF"
 
 
