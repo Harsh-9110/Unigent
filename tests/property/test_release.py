@@ -6,13 +6,13 @@ from hashlib import sha256
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from src.backtest.engine import run
-from src.execution.exchange import Config
-from src.strategy.interface import MovingAverage, View
 
+from src.backtest.engine import run
 from src.data.market import load
 from src.data.records import Bar, Market
 from src.data.synthetic import generate
+from src.execution.exchange import Config
+from src.strategy.interface import MovingAverage, View
 
 
 @settings(max_examples=12, deadline=None)

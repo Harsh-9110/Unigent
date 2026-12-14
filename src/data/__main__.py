@@ -7,6 +7,8 @@ from pathlib import Path
 
 import duckdb
 
+from src.backtest.report import DEFAULT_CONFIG, simulate
+
 from .bundle import ingest, read_inputs, verify
 from .market import load
 from .records import DataError, instant
@@ -45,14 +47,16 @@ def main() -> int:
     )
     parser.add_argument("--store", type=Path, default=Path("artifacts/datasets"))
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--bundle", type=Path, help="existing dataset for verify or inspect")
+    parser.add_argument("--bundle", type=Path, help="existing verified dataset")
     parser.add_argument("--as-of", type=instant)
     parser.add_argument("--instrument")
+    parser.add_argument("--strategy", choices=("hold", "ma"), default="ma")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     args = parser.parse_args()
     if (args.command == "verify" and not args.bundle) or (
-        args.bundle and (args.input or args.command in {"ingest", "backtest"})
+        args.bundle and (args.input or args.command == "ingest")
     ):
-        parser.error("verify requires --bundle, which cannot accompany input, ingest or backtest")
+        parser.error("verify requires --bundle, which cannot accompany input or ingest")
     if bool(args.as_of) != bool(args.instrument) or (args.as_of and args.command != "inspect"):
         parser.error("use --as-of and --instrument together with inspect")
     try:
@@ -65,11 +69,7 @@ def main() -> int:
         if args.command == "inspect":
             inspect(folder, args.as_of, args.instrument)
         if args.command == "backtest":
-            print(
-                "Data verified. Simulation is unavailable in Phase 1. No trades or results generated.",
-                file=sys.stderr,
-            )
-            return 2
+            simulate(folder, args.store, args.strategy, args.config)
     except (OSError, ValueError, duckdb.Error) as error:
         print(f"Rejected: {error}", file=sys.stderr)
         return 1

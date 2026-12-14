@@ -1,4 +1,4 @@
-name: Data checks
+name: Data and engine checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -16,4 +16,4 @@ jobs:
       - run: python -m pip install uv==0.13.13
       - run: make setup
       - run: make check
-      - run: make ingest && make dev
+      - run: make ingest && make dev && make backtest && make backtest STRATEGY=hold

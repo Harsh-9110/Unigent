@@ -5,13 +5,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import pytest
+
 from src.backtest.engine import run
+from src.data.records import Action, Bar, Market
 from src.execution.exchange import Config, execution_price
 from src.execution.orders import Fill, Order, State
 from src.portfolio.ledger import Ledger
 from src.strategy.interface import View
-
-from src.data.records import Action, Bar, Market
 
 
 @dataclass(frozen=True)

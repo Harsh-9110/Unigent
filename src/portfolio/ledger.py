@@ -120,7 +120,7 @@ class Ledger:
             or f.fee != h.fee * f.qty
         ):
             raise ValueError("fill does not match reservation")
-        if f.price > o.limit if f.side == "BUY" else f.price < o.limit:
+        if (f.side == "BUY" and f.price > o.limit) or (f.side == "SELL" and f.price < o.limit):
             raise ValueError("fill breaches protection")
         amount = f.qty * f.price
         if f.side == "BUY":

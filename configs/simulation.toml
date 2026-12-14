@@ -1,0 +1,10 @@
+# Illustrative constraints in paise and basis points. No broker rates.
+cash = 10000000
+spread_bps = 10
+slippage_bps = 5
+participation_bps = 1000
+protection_bps = 1000
+delay = 0
+buy_fee = 1
+sell_fee = 2
+tick = 1

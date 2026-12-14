@@ -4,7 +4,9 @@ CLI = $(RUN) python -m src.data
 SEED ?= 42
 INPUT ?=
 STORE ?= artifacts/datasets
-export INPUT STORE SEED
+STRATEGY ?= ma
+CONFIG ?= configs/simulation.toml
+export INPUT STORE SEED STRATEGY CONFIG
 
 .PHONY: setup check ingest backtest dev
 setup:
@@ -23,4 +25,4 @@ dev:
 	$(CLI) inspect --store "$$STORE" --input "$$INPUT" --seed "$$SEED"
 
 backtest:
-	$(CLI) backtest --store "$$STORE" --input "$$INPUT" --seed "$$SEED"
+	$(CLI) backtest --store "$$STORE" --input "$$INPUT" --seed "$$SEED" --strategy "$$STRATEGY" --config "$$CONFIG"
