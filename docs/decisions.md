@@ -42,3 +42,7 @@ Use the dated Zerodha delivery example in [the research protocol](research.md), 
 - SQLAlchemy Core supports local SQLite and loopback PostgreSQL. Keep the complete event batch, account head, fills and postings in one transaction. Compare revisions for ordinary writes. Lock and reread the latest account before an emergency stop.
 - Reconstruct from committed events and verified input. Reject a changed run definition or inconsistent checkpoint. Limit restart to the built-in stateless strategies until a versioned state contract exists.
 - Preserve the last fresh closing equity across outages. Clear a halt only by a recorded reset after checking freshness, connectivity, loss and reconciliation. See the [paper guide](paper.md) for the illustrative limits and drills.
+
+## Phase 5 · Dashboard
+
+Serve the private React build from the same loopback FastAPI process as the HTTP and WebSocket routes. Use the existing experiment registry, charge model and simulator for all backtests. Send monetary values as decimal integer strings and render them using BigInt. Replay uses its own durable SQLite account. Publish full sequenced snapshots to tolerate reconnects. A separate export embeds only synthetic results in one offline HTML file.

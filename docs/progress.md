@@ -49,3 +49,7 @@ Implemented account limits, kill, disconnect, clock controls, daily replay, tran
 Run `make paper COUNT=12`, `make paper` and `make paper ACTION=reconcile`. The [paper guide](paper.md) records the identical final hashes of resumed and uninterrupted simulations. Think of a transfer between two bank accounts. The debit and credit must survive together or both disappear. A simulated fill and its ledger postings follow the same rule.
 
 The replay uses a recorded clock. There is no live feed, broker connection, web control panel or independent broker statement reconciliation.
+
+## Phase 5 · SIMULATED dashboard
+
+Added the [dashboard and API](dashboard.md). Run `make setup` and `make dev` locally. Build the read-only example with `make demo`. Browser tests cover a real backtest, comparison, risk rejection, positions, paper halt across two tabs, mobile navigation and offline use. The dashboard acts like a bank statement viewer. It displays the ledger's records and keeps each simulation separate. There is no live brokerage integration, public API or hosted deployment.

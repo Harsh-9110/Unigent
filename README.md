@@ -1,25 +1,26 @@
 # Unigent
 
-A local research lab for Indian cash equities. **Phase 4 adds restartable daily paper replay and account controls.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
+A local research lab for Indian cash equities. **Phase 5 adds a SIMULATED dashboard for research and paper replay.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
 
 ## Quick start
 
-Use Python 3.12, [uv](https://docs.astral.sh/uv/) and GNU Make. Run these commands from the repository root on Linux, macOS or Windows with WSL2. CI uses uv 0.13.13. The first setup needs network access to fetch the locked wheels. No database service, API key or paid data is needed.
+Use Python 3.12, [uv](https://docs.astral.sh/uv/) Node.js 24 with npm and GNU Make. Run these commands from the repository root on Linux, macOS or Windows with WSL2. CI uses uv 0.13.13. The first setup needs network access to fetch the locked wheels. No database service, API key or paid data is needed.
 
 ```sh
 make setup
 make check
 make ingest SEED=42
-make dev SEED=42
+make inspect SEED=42
 make backtest SEED=42
 make backtest SEED=42 STRATEGY=hold
 make research
 make paper COUNT=12
 make paper
 make paper ACTION=reconcile
+make dev
 ```
 
-On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locked python -m src.data inspect --seed 42`. The CLI works from the project root.
+Open [the local dashboard](http://127.0.0.1:8000) after the last command starts the server. See [Windows commands, API and offline demo](docs/dashboard.md). The dashboard starts with two synthetic backtests. Its paper account is separate from the CLI account.
 
 | Command | Result |
 | --- | --- |
@@ -27,7 +28,10 @@ On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locke
 | `make check` | Checks formatting, lint, strict types and all unit, integration and property tests. |
 | `make ingest` | Generates 142 synthetic bars across 71 sessions and two instruments, then validates and writes the snapshot. |
 | `make ingest INPUT=examples/valid` | Imports the small four-session example. Set `STORE` to choose the output directory. |
-| `make dev` | Runs the local data inspector with a DuckDB summary. It exits after printing the table. No port is opened. |
+| `make dev` | Build React and serve FastAPI on 127.0.0.1:8000. Stop with Ctrl+C. |
+| `make demo` | Export a synthetic, read-only offline HTML page. |
+| `make e2e` | Build both versions and run Chromium tests. See the browser setup in the dashboard guide. |
+| `make inspect` | Runs the local data inspector with a DuckDB summary. It exits after printing the table. No port is opened. |
 | `make backtest` | Runs the moving-average fixture. Use STRATEGY=hold for buy-and-hold. Use CONFIG to select another simulation TOML. |
 | `make research` | Run four walk-forward folds, compare 0×, 1× and 2× costs and freeze the selection. The last fifth stays locked. |
 | `make paper` | Start or resume [durable paper replay](docs/paper.md). Use ACTION=status to inspect the account or ACTION=kill COMMAND_ID=stop-1 to halt it. |
@@ -109,6 +113,6 @@ uv run --locked pytest -q tests/integration/test_import.py -k bad_file
 
 Every file in [examples/broken](examples/broken) replaces only `bars.csv` in a temporary copy of the valid example. Tests require a matching error and no published output. The rejected cases cover duplicate bars, invalid OHLC, missing sessions, obsolete symbols, jumps, negative volume, closed sessions and sub-paisa prices.
 
-**Limits.** The initial importer validates a bounded in-memory slice. For large universes, supply smaller windows with sufficient reference history and measure memory first. The synthetic calendar is fictional. The Compose file reserves an optional loopback PostgreSQL service for a later phase. Leave its profile off for data work. The full trace is kept in memory. No dashboard, live execution or verified historical profitability is included.
+**Limits.** The initial importer validates a bounded in-memory slice. For large universes, supply smaller windows with sufficient reference history and measure memory first. The synthetic calendar is fictional. The Compose file provides an optional loopback PostgreSQL service for CLI paper replay. Leave its profile off for data work. The full trace is kept in memory. No live execution or verified historical profitability is included.
 
 See the [design](docs/design.md), [decision record](docs/decisions.md) and [progress](docs/progress.md).
