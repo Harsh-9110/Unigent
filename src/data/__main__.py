@@ -1,0 +1,78 @@
+"""Local data commands. Nothing here places orders."""
+
+import argparse
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import duckdb
+
+from .bundle import ingest, read_inputs, verify
+from .market import load
+from .records import DataError, instant
+from .signals import signal_history
+
+
+def inspect(folder: Path, as_of: datetime | None, instrument: str | None) -> None:
+    manifest = verify(folder)
+    with duckdb.connect(":memory:") as db:
+        rows = db.execute(
+            """
+        SELECT instrument_id, min(session), max(session), count(*), sum(volume)
+        FROM read_parquet(?) GROUP BY instrument_id ORDER BY instrument_id
+        """,
+            [str(folder / "bars.parquet")],
+        ).fetchall()
+    print("instrument first_session last_session bars volume")
+    for row in rows:
+        print(*row)
+    if as_of and instrument:
+        market = load(read_inputs(folder / "raw"), manifest["policy"]["max_jump_bps"])
+        prices = signal_history(market, instrument, as_of)
+        if not prices:
+            raise DataError("no published history for instrument at cutoff")
+        print("session adjusted_close_paise")
+        for day, price in prices.items():
+            print(day, price)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("ingest", "inspect", "verify", "backtest"))
+    parser.add_argument(
+        "--input", default="", help="private CSV folder, blank generates synthetic data"
+    )
+    parser.add_argument("--store", type=Path, default=Path("artifacts/datasets"))
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--bundle", type=Path, help="existing dataset for verify or inspect")
+    parser.add_argument("--as-of", type=instant)
+    parser.add_argument("--instrument")
+    args = parser.parse_args()
+    if (args.command == "verify" and not args.bundle) or (
+        args.bundle and (args.input or args.command in {"ingest", "backtest"})
+    ):
+        parser.error("verify requires --bundle, which cannot accompany input, ingest or backtest")
+    if bool(args.as_of) != bool(args.instrument) or (args.as_of and args.command != "inspect"):
+        parser.error("use --as-of and --instrument together with inspect")
+    try:
+        folder = args.bundle or ingest(
+            args.store, source=Path(args.input) if args.input else None, seed=args.seed
+        )
+        m = verify(folder)
+        print(f"{m['source']} | {m['bars']} bars | {m['actions']} actions | {folder}")
+        if args.command == "inspect":
+            inspect(folder, args.as_of, args.instrument)
+        if args.command == "backtest":
+            print(
+                "Data verified. Simulation is unavailable in Phase 1. No trades or results generated.",
+                file=sys.stderr,
+            )
+            return 2
+    except (OSError, ValueError, duckdb.Error) as error:
+        print(f"Rejected: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

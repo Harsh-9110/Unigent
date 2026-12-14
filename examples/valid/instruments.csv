@@ -1,0 +1,3 @@
+instrument_id,symbol,series,valid_from,valid_to
+LAB1,ALPHA,EQ,2025-01-03,2025-01-06
+LAB1,BETA,EQ,2025-01-07,2025-01-08

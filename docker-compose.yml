@@ -1,0 +1,15 @@
+# Optional future paper-mode store. Phase 1 requires no database server.
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    profiles: [paper]
+    environment:
+      POSTGRES_DB: unigent
+      POSTGRES_USER: unigent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
