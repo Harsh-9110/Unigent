@@ -1,0 +1,51 @@
+# Project progress
+
+## 14 December 2026 · Design review
+
+Read the full repository instructions and specification at `9765d27` and the five-page blueprint. Drafted [the architecture, contracts, ledger checks and 25 proposed tests](design.md). The owner subsequently delegated the [five design choices](decisions.md).
+
+**Available now** — A paper design, a hand-calculated ledger example and the mapping from each release requirement to planned tests. Open `docs/design.md` in a Markdown viewer.
+
+**Unavailable** — No application, data pipeline, executable tests, verified fee schedule or performance result exists. The repository contains no Makefile. Running `make check` exits with code 2.
+
+```text
+make: *** No rule to make target 'check'.  Stop.
+```
+
+**Next step** — Wait for the owner's Phase 1 prompt. When implementation is authorised, record independent worked examples and write failing accounting, fill and risk tests before implementing those behaviours.
+
+**Analogy** — A pending card purchase reduces what you can spend. The hold becomes a real charge only when the purchase goes through. Counting the hold and the charge as two expenses would understate your balance. Order reservations work the same way.
+
+## 14 December 2026 · Defaults selected
+
+Recorded the five delegated decisions. Added T26 for execution timing sensitivity, bringing the plan to 26 tests. Checked the official NSE report format and Zerodha's published fee categories. No historical dataset was imported and no broker charges were implemented. Phase 1 has not started.
+
+## Phase 1 · Daily data foundation
+
+Implemented the Python 3.12 skeleton, uv lock, Make targets, CI workflow, CSV validation, dated instrument mappings, synthetic generation, point-in-time adjustments and verified Parquet snapshots. The CLI can inspect a dataset or show adjusted closes at a cutoff. The eight intentionally broken files each have an independent rejection assertion. The 26 design-level release cases span future phases and remain distinct from today's data tests.
+
+Run `make setup`, `make check`, `make ingest` and `make dev`. See [the walkthrough](../README.md) for private file contracts. The synthetic fixture exercises 142 bars and three corporate actions. No broker data, credentials, paid subscriptions, actual returns, portfolio ledger, API or UI are included. The optional PostgreSQL profile is unused. The simulator is deferred and `make backtest` exits explicitly after checking data.
+
+Think of the manifest as a seal on a parcel. If a file changes after packing, verification detects that the contents no longer match the seal.
+
+## Phase 2 · Simulated execution
+
+Wrote [six hand-calculated trades](worked_examples.md), committed failing tests, then added the queue, strategy views, exchange, order transitions, reservations, FIFO inventory and balanced journal. The backtest command now runs both fixtures. Release checks 1, 2, 3 and 6 have executable coverage. The tests and assumptions are described in the [README](../README.md).
+
+Run `make setup`, `make check`, `make backtest` and `make backtest STRATEGY=hold`. Seed 42 on the default artificial market produced net changes of −6,440 paise for the moving-average fixture and −4,740 paise for buy-and-hold. The former finished with one open order. These numbers test accounting only.
+
+The trace records the final state and completed postings. It cannot yet restart a paper session after a crash. Settlement timing and charges remain synthetic. Like an outstanding cheque, a receivable can contribute to the account's value before it becomes spendable.
+
+## Phase 3 · Walk-forward evaluation
+
+Implemented dated, itemised charges, volume-constrained repricing, independent walk-forward folds, a one-shot test claim, experiment records, full account metrics and benchmark comparisons. Run `make research` to reproduce [the validation results](validation.md). No real market observations or capital were used. The final test remains locked. Think of the last block as a sealed exam paper. Reviewing it before choosing the strategy would invalidate the exam.
+
+The rates are sourced, although exact statement reconciliation, separate settlement calendars and terminal liquidation costs remain outside the example.
+
+## Phase 4 · Risk and paper recovery
+
+Implemented account limits, kill, disconnect, clock controls, daily replay, transactional storage and restart. Release test 5 now covers stale or duplicate frames, lost connectivity, process death between a fill and its postings, and recovery from committed events. Additional checks cover corrupt rows, competing writers and loss limits during outages.
+
+Run `make paper COUNT=12`, `make paper` and `make paper ACTION=reconcile`. The [paper guide](paper.md) records the identical final hashes of resumed and uninterrupted simulations. Think of a transfer between two bank accounts. The debit and credit must survive together or both disappear. A simulated fill and its ledger postings follow the same rule.
+
+The replay uses a recorded clock. There is no live feed, broker connection, web control panel or independent broker statement reconciliation.

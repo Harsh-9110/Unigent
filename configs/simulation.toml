@@ -1,0 +1,8 @@
+# Execution assumptions only. The CLI applies the dated schedule in india.toml.
+cash = 10000000
+spread_bps = 10
+slippage_bps = 5
+participation_bps = 1000
+protection_bps = 1000
+delay = 0
+tick = 1
