@@ -3,6 +3,8 @@
 import json
 import sqlite3
 from contextlib import closing
+from dataclasses import asdict
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal, Self
 
@@ -45,7 +47,10 @@ class Lab:
         self.market = inputs(self.folder, self.manifest)
         self.config = settings(DEFAULT_CONFIG)
         self.charges = Schedule.read()
-        self.db = store / f"dashboard-{self.folder.name}-{self.code}.sqlite3"
+        identity = sha256(
+            encode([self.folder.name, self.code, self.charges.digest, asdict(self.config)])
+        ).hexdigest()
+        self.db = store / f"dashboard-{identity}.sqlite3"
         with closing(sqlite3.connect(self.db)) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, payload TEXT NOT NULL);

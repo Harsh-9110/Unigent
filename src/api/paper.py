@@ -23,7 +23,8 @@ class Desk:
         self.lab = lab
         self.feed = ReplayFeed(lab.market)
         self.lock = Lock()
-        self.path = lab.db.with_suffix(".paper.sqlite3")
+        # A code change must not silently replace a halted account.
+        self.path = lab.store / f"dashboard-{lab.folder.name}.paper.sqlite3"
         with self.open(True) as broker:
             self.state = self.snapshot(broker)
 

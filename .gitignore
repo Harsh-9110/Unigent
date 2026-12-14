@@ -25,3 +25,6 @@ dist/
 *.sqlite*
 *.db
 *.db-*
+/web/dist-demo/
+/web/playwright-report/
+/web/test-results/

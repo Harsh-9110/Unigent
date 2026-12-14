@@ -103,13 +103,12 @@ def test_demo_export_isolated_from_private_inputs(tmp_path: Path) -> None:
 
     import pytest
 
-    from src.api.demo import export
+    from src.api.demo import fixtures
 
     with pytest.MonkeyPatch.context() as env:
         env.setenv("INPUT", "examples/valid")
         env.setenv("STORE", str(tmp_path / "private"))
-        export(tmp_path / "results.json")
-    result = json.loads((tmp_path / "results.json").read_bytes())
+        result = json.loads(fixtures())
     assert len(result["runs"]) == 2
     assert all(r["source"] == "synthetic" and r["mode"] == "SIMULATED" for r in result["runs"])
     assert not (tmp_path / "private").exists()
