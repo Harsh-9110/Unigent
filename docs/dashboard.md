@@ -51,7 +51,7 @@ Money is encoded as signed integer paise strings. The UI uses BigInt for currenc
 
 ## Read-only demo and tests
 
-Run `make demo` and double-click `web/dist-demo/index.html`. This self-contained page embeds two freshly computed synthetic reports, fonts, scripts and styles. Only that file is intended for static hosting. The demo ignores private input settings and never connects to FastAPI or loads the paper broker. Setting DEMO_MODE=1 prevents the private server from starting. Nothing is deployed by these commands.
+Run `make demo` and double-click `web/dist-demo/index.html`. This self-contained page embeds two freshly computed synthetic reports, fonts, scripts and styles. Only that file is intended for static hosting. The demo ignores private input settings and never connects to FastAPI or loads the paper broker. With `DEMO_MODE=1 make dev` the local factory serves only that file at `/` and `/index.html`. The private factory refuses to start. The default `DEMO_MODE=0` enables the private loopback workspace. See the [release checklist](release.md) for PowerShell commands and publication boundaries.
 
 ```sh
 make check

@@ -1,8 +1,56 @@
-# Unigent
+# Unigent · SIMULATED
 
-A local research lab for Indian cash equities. **Phase 6 adds a standalone [synthetic order book](docs/order_book.md) in Python and C++20.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
+[Open the read-only demo](https://unigent-simulated.unhurriedthyme256.chatgpt.site) · [Three-minute walkthrough](docs/demo_script.md) · [Release checks](docs/release.md)
 
-## Quick start
+Unigent is a local lab for testing trading ideas under Indian cash-equity assumptions. Follow a decision from the price visible at the time through order acceptance, execution, settlement and the cash journal. All trades are simulated. There is no connection to a live broker.
+
+**Start with a loss.** In the public example, a moving-average rule finishes ₹232.12 below its ₹1,00,000 starting balance. Select **Compare** to see why trade count and fees matter, then find O592 under **Orders** and **Fills** to distinguish the price limit from the execution price. Both reports come from the engine on the same 71 fictional sessions with seed 42 and 1× costs.
+
+| Public demo | Net P&L | Fees included in P&L | Fills |
+| --- | ---: | ---: | ---: |
+| Moving average, 3/10 sessions | −₹232.12 | ₹170.52 | 19 |
+| Buy & hold | −₹54.31 | ₹7.11 | 2 |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Local["Local research and paper replay"]
+        CSV["Private CSV or synthetic bars"] --> Validate["Validate and seal dataset"]
+        Validate --> Clock["Session events and visible history"]
+        Clock --> Strategy["Strategy targets"]
+        Strategy --> Orders["Order checks and reservations"]
+        Orders --> Exchange["Daily exchange simulation"]
+        Exchange --> Ledger["FIFO ledger and settlement"]
+        Ledger --> Reports["Backtest reports"]
+        Clock --> Risk["Paper risk gateway and kill switch"]
+        Risk --> Paper["Paper broker and recovery journal"]
+        Reports --> API["Loopback FastAPI"]
+        Paper --> API
+        API --> UI["Private React dashboard"]
+    end
+    subgraph Build["Isolated release build"]
+        Seed["Synthetic generator, seed 42"] --> Runs["Same backtest engine in a temporary store"]
+        Runs --> Guard["Check two baseline reports and assets"]
+        Guard --> HTML["Single HTML file"]
+    end
+    HTML --> Browser["Public read-only dashboard"]
+```
+
+The static host serves only the generated file. All chart and table interactions run in the visitor's browser. The [Python and C++20 order books](docs/order_book.md) consume separate synthetic order streams. Their queues never determine daily-bar execution prices. See the [design and ledger invariants](docs/design.md).
+
+## Limitations
+
+- The demo is a short, full-sample illustration on two fictional instruments. Annualised statistics can be extreme. Its ranking provides no evidence of a tradable edge. The local [walk-forward protocol](docs/research.md) has separate training, validation and locked test periods.
+- Daily bars cannot reconstruct queue position or intraday liquidity. Fills use a protected next-close proxy, volume caps, spread and slippage. Settlement uses the next observed session. Fees are dated estimates. Ending positions remain marked to market without forced liquidation.
+- Private datasets can omit delisted companies, introduce survivorship bias or miss corporate actions. A valid file can still contain incorrect history. Check the source, publication times and data rights.
+- The demo cannot run new strategies, change paper accounts or send orders. The private app assumes one trusted local user. Keep it on loopback and keep private datasets and journals outside Git.
+
+## Run the read-only version
+
+After `make setup`, use `make demo` and open `web/dist-demo/index.html` offline. For a local preview run `DEMO_MODE=1 make dev` and visit [127.0.0.1:8000](http://127.0.0.1:8000). See the [PowerShell instructions](docs/release.md#build-on-windows). To verify repository history from a complete checkout, run `make audit-history` and review the listed data files.
+
+## Run the private lab
 
 Use Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 24 with npm and GNU Make. The full test suite and native book also need a C++20 compiler such as g++ 14. Run these commands from the repository root on Linux, macOS or Windows with WSL2. CI uses uv 0.13.13. The first setup needs network access to fetch the locked wheels. No database service, API key or paid data is needed.
 

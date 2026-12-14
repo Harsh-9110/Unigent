@@ -52,3 +52,9 @@ Serve the private React build from the same loopback FastAPI process as the HTTP
 Use input sequence for arrival priority and integer paise for limit prices. Resting orders set execution prices. The lab permits same-price size reductions in place. Repricing or adding size forfeits priority. Use independently implemented Python and C++20 cores and check both against a scan-based reference on small streams. Require identical replay bytes before timing large streams. Keep timing outside the core and keep synthetic queues separate from daily-bar execution.
 
 The existing CLI and dashboard pin Python source digests. Adding a module can invalidate an earlier research or paper checkpoint. Keep the original checkout and store to reproduce those sessions. Running the book needs no market data or existing account.
+
+## Phase 7 · Read-only publication
+
+Ship one HTML file from a clean synthetic run. Keep the private dashboard, session API, replay engine and journals off the host. Select the static preview before importing private modules. Refuse invalid mode settings and reject an unmarked page. Explicitly include the bundled software and font notices. This sacrifices public reconfiguration in exchange for an offline, reproducible report.
+
+Review both historical contents and paths. A checksum-shaped scanner hit is exempt only in the reviewed fields of the specific lockfile and benchmark report. Human review remains necessary for data provenance.

@@ -59,3 +59,9 @@ Added the [dashboard and API](dashboard.md). Run `make setup` and `make dev` loc
 Built Python first, then C++20. Five benchmark streams produced 157,209 identical trades from 500,000 commands. Run `make verify-lob` for parity or `make bench-lob` for parity and timings. The [method and worked example](order_book.md) cover priority, partial fills, price changes, measurement and limitations.
 
 Imagine a queue of sellers at each price. A buyer visits the lowest eligible price first. At that price the earliest seller goes first. A seller requesting a larger place in the queue must rejoin at the back. These synthetic queues do not represent the historical exchange book.
+
+## Phase 7 · Public demo
+
+Added the read-only factory, guarded export, offline browser checks, full-history scan and [release guide](release.md). Published the synthetic HTML on a static host. The custom apex needs DNS and HTTPS verification before use. See the [three-minute script](demo_script.md) for the order-to-fill example and benchmark.
+
+The public page works like a printed account statement with interactive charts. Readers can inspect a past trade without having the keys to the account. Run `make demo` for the file or `DEMO_MODE=1 make dev` for a loopback preview.
