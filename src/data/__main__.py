@@ -15,6 +15,15 @@ from .signals import signal_history
 
 def inspect(folder: Path, as_of: datetime | None, instrument: str | None) -> None:
     manifest = verify(folder)
+    if as_of and instrument:
+        market = load(read_inputs(folder / "raw"), manifest["policy"]["max_jump_bps"])
+        prices = signal_history(market, instrument, as_of)
+        if not prices:
+            raise DataError("no published history for instrument at cutoff")
+        print("session adjusted_close_paise")
+        for day, price in prices.items():
+            print(day, price)
+        return
     with duckdb.connect(":memory:") as db:
         rows = db.execute(
             """
@@ -26,14 +35,6 @@ def inspect(folder: Path, as_of: datetime | None, instrument: str | None) -> Non
     print("instrument first_session last_session bars volume")
     for row in rows:
         print(*row)
-    if as_of and instrument:
-        market = load(read_inputs(folder / "raw"), manifest["policy"]["max_jump_bps"])
-        prices = signal_history(market, instrument, as_of)
-        if not prices:
-            raise DataError("no published history for instrument at cutoff")
-        print("session adjusted_close_paise")
-        for day, price in prices.items():
-            print(day, price)
 
 
 def main() -> int:
@@ -59,7 +60,8 @@ def main() -> int:
             args.store, source=Path(args.input) if args.input else None, seed=args.seed
         )
         m = verify(folder)
-        print(f"{m['source']} | {m['bars']} bars | {m['actions']} actions | {folder}")
+        if not args.as_of:
+            print(f"{m['source']} | {m['bars']} bars | {m['actions']} actions | {folder}")
         if args.command == "inspect":
             inspect(folder, args.as_of, args.instrument)
         if args.command == "backtest":

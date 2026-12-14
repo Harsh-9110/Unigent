@@ -15,3 +15,11 @@ The owner delegated five choices before Phase 1. Record the following defaults i
 **Engineering decisions** — One writer per account, atomic postings, gross FIFO book basis and fees expensed once. Keep unsettled proceeds and shares unavailable until scheduled settlement. Verify identical results after a crash before relying on paper runs. Run everything locally and keep broker order paths absent.
 
 **Limits** — These defaults do not specify real risk limits, charges, historical permissions or tradable prices. Unknown critical inputs block the relevant run. No capital commitment, paid subscription or deployment is needed.
+
+## Phase 1 · Market data
+
+- Use four explicit CSV inputs and a closed-day calendar so a missing weekday cannot silently disappear. A symbol maps to a dated instrument identity. Conflicts and absent expected sessions abort the entire import.
+- Version snapshots by the canonical manifest hash. Hash the supplied CSV bytes, normalised tables, importer sources and policy. Record the synthetic seed. Keep private inputs and generated artifacts outside Git. ZIP provenance belongs to a later archive adapter.
+- Preserve actual prices in integer paise. Build adjusted signal history at a supplied aware cutoff using exact ratios and Decimal. Defer shareholder entitlements and cash movements to the ledger.
+- Use one action per instrument per ex-date until ordering and entitlement rules for combinations have independent test cases. The 3,000 basis point jump threshold is a configurable review policy.
+- Keep development local. Use DuckDB for terminal inspection. The backtest command checks data and fails explicitly until a simulator exists. No live trading path.

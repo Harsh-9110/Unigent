@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -16,13 +18,15 @@ def test_future_actions_and_prices_do_not_change_a_prefix(seed: int) -> None:
     key = market.bars[0].instrument_id
     prefix = signal_history(market, key, at)
     assert prefix
-    alternate = generate(seed + 1)
+    # Perturb a later price for the same instrument. Deleting that price
+    # alone would instead invalidate the required calendar grid.
     rows = files["bars.csv"].splitlines()
-    rows[-1] = alternate["bars.csv"].splitlines()[-1]
-    # Change future volume only and remove a future dividend.
-    rows[-1] = (
-        files["bars.csv"].splitlines()[-1].rsplit(b",", 1)[0] + b"," + rows[-1].rsplit(b",", 1)[1]
-    )
+    cols = rows[-2].decode().split(",")
+    higher = str(Decimal(cols[4]) + Decimal("0.01"))
+    cols[4] = cols[6] = higher
+    rows[-2] = ",".join(cols).encode()
     files["bars.csv"] = b"\n".join(rows) + b"\n"
     files["actions.csv"] = b"\n".join(files["actions.csv"].splitlines()[:-1]) + b"\n"
-    assert signal_history(load(files), key, at) == prefix
+    changed = load(files)
+    assert changed.bars[-2].close != market.bars[-2].close
+    assert signal_history(changed, key, at) == prefix

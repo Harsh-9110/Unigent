@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import tomllib
 from dataclasses import asdict
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from pathlib import Path
 from typing import Any
 
@@ -33,8 +33,6 @@ def canonical(obj: object) -> bytes:
 
 def digest(path: Path) -> str:
     with path.open("rb") as file:
-        from hashlib import file_digest
-
         return file_digest(file, "sha256").hexdigest()
 
 
@@ -113,6 +111,9 @@ def ingest(
             "schema": 1,
             "importer": "unigent-csv-v1",
             "polars": pl.__version__,
+            "importer_sha256": sha256(
+                canonical({file.name: digest(file) for file in Path(__file__).parent.glob("*.py")})
+            ).hexdigest(),
             "source": "private_csv" if source else "synthetic",
             "seed": None if source else seed,
             "currency": "INR",

@@ -19,3 +19,11 @@ make: *** No rule to make target 'check'.  Stop.
 ## 14 December 2026 · Defaults selected
 
 Recorded the five delegated decisions. Added T26 for execution timing sensitivity, bringing the plan to 26 tests. Checked the official NSE report format and Zerodha's published fee categories. No historical dataset was imported and no broker charges were implemented. Phase 1 has not started.
+
+## Phase 1 · Daily data foundation
+
+Implemented the Python 3.12 skeleton, uv lock, Make targets, CI workflow, CSV validation, dated instrument mappings, synthetic generation, point-in-time adjustments and verified Parquet snapshots. The CLI can inspect a dataset or show adjusted closes at a cutoff. The eight intentionally broken files each have an independent rejection assertion. The 26 design-level release cases span future phases and remain distinct from today's data tests.
+
+Run `make setup`, `make check`, `make ingest` and `make dev`. See [the walkthrough](../README.md) for private file contracts. The synthetic fixture exercises 142 bars and three corporate actions. No broker data, credentials, paid subscriptions, actual returns, portfolio ledger, API or UI are included. The optional PostgreSQL profile is unused. The simulator is deferred and `make backtest` exits explicitly after checking data.
+
+Think of the manifest as a seal on a parcel. If a file changes after packing, verification detects that the contents no longer match the seal.

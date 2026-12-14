@@ -1,0 +1,48 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def invoke(*args: str, tz: str = "UTC") -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "src.data", *args],
+        text=True,
+        capture_output=True,
+        env={**os.environ, "TZ": tz},
+        check=False,
+    )
+
+
+def test_process_replay_and_backtest_guard(tmp_path: Path) -> None:
+    a = invoke("ingest", "--store", str(tmp_path / "a"))
+    b = invoke("ingest", "--store", str(tmp_path / "b"), tz="America/New_York")
+    assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
+    out = next((tmp_path / "a").iterdir())
+    assert out.name == next((tmp_path / "b").iterdir()).name
+    assert invoke("verify", "--bundle", str(out)).returncode == 0
+    result = invoke("backtest", "--store", str(tmp_path / "a"))
+    assert result.returncode == 2
+    assert "No trades" in result.stderr
+
+
+def test_cutoff_hides_future_summary_and_cli_rejects_absent_inputs(tmp_path: Path) -> None:
+    args = ["--store", str(tmp_path / "out")]
+    result = invoke(
+        "inspect",
+        "--input",
+        "examples/valid",
+        *args,
+        "--as-of",
+        "2025-01-06T11:00:00Z",
+        "--instrument",
+        "LAB1",
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "session adjusted_close_paise",
+        "2025-01-03 5000",
+        "2025-01-06 5000",
+    ]
+    failure = invoke("ingest", "--input", str(tmp_path / "absent"), *args)
+    assert failure.returncode == 1 and "Rejected" in failure.stderr

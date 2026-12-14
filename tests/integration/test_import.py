@@ -95,3 +95,31 @@ def test_reject_malformed(sample: Path, file: str, old: str, new: str, reason: s
     inputs[key] = inputs[key].replace(old.encode(), new.encode())
     with pytest.raises(DataError, match=reason):
         load(inputs)
+
+
+def test_no_actions_and_input_policy_hash(tmp_path: Path) -> None:
+    source = tmp_path / "one"
+    source.mkdir()
+    for name, raw in read_inputs(VALID).items():
+        count = 1 if name == "actions.csv" else 2
+        (source / name).write_bytes(b"\n".join(raw.splitlines()[:count]) + b"\n")
+    store = tmp_path / "store"
+    folder = ingest(store, source=source)
+    assert pl.read_parquet(folder / "actions.parquet").height == 0
+    policy = tmp_path / "policy.toml"
+    policy.write_text("max_jump_bps = 500\n")
+    changed = ingest(store, source=source, config=policy)
+    assert changed != folder
+    assert verify(changed)["policy"] == {"max_jump_bps": 500}
+
+
+@pytest.mark.parametrize("name", ["raw/bars.csv", "manifest.json", "actions.parquet"])
+def test_detect_missing_or_modified_artifact(tmp_path: Path, name: str) -> None:
+    folder = ingest(tmp_path / "store", source=VALID)
+    path = folder / name
+    if name == "actions.parquet":
+        path.unlink()
+    else:
+        path.write_bytes(path.read_bytes() + b" ")
+    with pytest.raises(DataError, match="integrity"):
+        verify(folder)
