@@ -1,6 +1,6 @@
 # Unigent · three-minute demo
 
-Open the [public demo](https://unigent-simulated.unhurriedthyme256.chatgpt.site) or the offline HTML at **Overview**. The cues in italics are actions. Allow a few seconds at each transition for viewers to read the screen.
+Open the [public demo](https://demo.unigent.me) or the offline HTML at **Overview**. The cues in italics are actions. Allow a few seconds at each transition for viewers to read the screen.
 
 ### 0:00–0:25 · What happened?
 

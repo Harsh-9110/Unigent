@@ -1,6 +1,6 @@
 # Unigent · SIMULATED
 
-[Open the read-only demo](https://unigent-simulated.unhurriedthyme256.chatgpt.site) · [Three-minute walkthrough](docs/demo_script.md) · [Release checks](docs/release.md)
+[Open the read-only demo](https://demo.unigent.me) · [Three-minute walkthrough](docs/demo_script.md) · [Release checks](docs/release.md)
 
 Unigent is a local lab for testing trading ideas under Indian cash-equity assumptions. Follow a decision from the price visible at the time through order acceptance, execution, settlement and the cash journal. All trades are simulated. There is no connection to a live broker.
 

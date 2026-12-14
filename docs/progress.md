@@ -62,6 +62,6 @@ Imagine a queue of sellers at each price. A buyer visits the lowest eligible pri
 
 ## Phase 7 · Public demo
 
-Added the read-only factory, guarded export, offline browser checks, full-history scan and [release guide](release.md). Published the synthetic HTML on a static host. The custom apex needs DNS and HTTPS verification before use. See the [three-minute script](demo_script.md) for the order-to-fill example and benchmark.
+Added the read-only factory, guarded export, offline browser checks, full-history scan and [release guide](release.md). Published the synthetic HTML on a static host. The dashboard uses [demo.unigent.me](https://demo.unigent.me) so the original homepage can remain at [unigent.me](https://unigent.me). See the [three-minute script](demo_script.md) for the order-to-fill example and benchmark.
 
 The public page works like a printed account statement with interactive charts. Readers can inspect a past trade without having the keys to the account. Run `make demo` for the file or `DEMO_MODE=1 make dev` for a loopback preview.

@@ -1,8 +1,8 @@
 # Publishing the SIMULATED demo
 
-[Hosted build](https://unigent-simulated.unhurriedthyme256.chatgpt.site) · [Demo script](demo_script.md) · [Local workspace](dashboard.md)
+[Hosted build](https://demo.unigent.me) · [Demo script](demo_script.md) · [Local workspace](dashboard.md)
 
-The public deployable is **one file**, `web/dist-demo/index.html`. The host needs no runtime, credentials, storage service or connection to a laptop. The requested apex is `unigent.me`. Use the hosted link until the DNS and certificate checks both pass.
+The public deployable is **one file**, `web/dist-demo/index.html`. The host needs no runtime, credentials, storage service or connection to a laptop. The [homepage](https://unigent.me) and [dashboard](https://demo.unigent.me) have separate DNS records. The [direct host link](https://unigent-simulated.unhurriedthyme256.chatgpt.site) serves the same file.
 
 ## Build on Windows
 
@@ -26,7 +26,7 @@ Stop if a command fails. For a preview over HTTP in the same shell, run `uv run 
 2. Run `make demo`. The exporter uses a new temporary store, two seed-42 baselines and 1× costs. It ignores private input and store selections. The static entry embeds the engine reports and local assets with third-party notices. The page pins the inline script by hash and blocks outgoing connections. Do not use a host option that rewrites scripts.
 3. Check that the output directory contains only `index.html`. Open it offline. Verify **Read-only**, **SIMULATED**, the order and fill for O592 and both columns under **Compare**. Use `DEMO_MODE=1 make dev` to test the local preview. Its API and OpenAPI paths should return 404. Unknown mode values abort startup.
 4. Copy only the final HTML into the static host's empty publish directory. Never upload `web/dist`, the repository, environment files, input data, research logs or databases. Keep the prior working static version for rollback. A source push alone does not update the site.
-5. For the custom domain, use the host's current verification TXT records and apex A targets in the authoritative DNS zone. Check existing web records first. Preserve mail and unrelated records. Verify the certificate and open the HTTPS URL before sharing it. Recheck both reports after publication. Roll back to the last reviewed HTML if either view fails.
+5. In Namecheap Advanced DNS, `demo` is a CNAME for `custom-domains.chatgpt.site.` and the two verification TXT hosts are `_openai-site-verification.demo` and `_cf-custom-hostname.demo`. Use the current values supplied by the host. Keep the root A records, `www` and email settings unchanged. Verify the certificate and open the HTTPS URL before sharing it. Recheck both reports after publication. Roll back to the last reviewed HTML if either view fails.
 
 ## History review
 
