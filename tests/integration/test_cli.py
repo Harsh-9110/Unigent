@@ -14,7 +14,7 @@ def invoke(*args: str, tz: str = "UTC") -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_process_replay_and_backtest_guard(tmp_path: Path) -> None:
+def test_process_replay_and_backtest(tmp_path: Path) -> None:
     a = invoke("ingest", "--store", str(tmp_path / "a"))
     b = invoke("ingest", "--store", str(tmp_path / "b"), tz="America/New_York")
     assert a.returncode == b.returncode == 0, (a.stderr, b.stderr)
@@ -22,8 +22,12 @@ def test_process_replay_and_backtest_guard(tmp_path: Path) -> None:
     assert out.name == next((tmp_path / "b").iterdir()).name
     assert invoke("verify", "--bundle", str(out)).returncode == 0
     result = invoke("backtest", "--store", str(tmp_path / "a"))
-    assert result.returncode == 2
-    assert "No trades" in result.stderr
+    assert result.returncode == 0, result.stderr
+    repeat = invoke("backtest", "--store", str(tmp_path / "b"), tz="Asia/Kolkata")
+    assert repeat.returncode == 0, repeat.stderr
+    output = next((tmp_path / "a" / "runs").glob("*.json"))
+    assert output.read_bytes() == (tmp_path / "b" / "runs" / output.name).read_bytes()
+    assert output.stem in result.stdout and output.stem in repeat.stdout
 
 
 def test_cutoff_hides_future_summary_and_cli_rejects_absent_inputs(tmp_path: Path) -> None:
