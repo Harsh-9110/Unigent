@@ -1,10 +1,10 @@
 # Unigent
 
-A local research lab for Indian cash equities. **Phase 5 adds a SIMULATED dashboard for research and paper replay.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
+A local research lab for Indian cash equities. **Phase 6 adds a standalone [synthetic order book](docs/order_book.md) in Python and C++20.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
 
 ## Quick start
 
-Use Python 3.12, [uv](https://docs.astral.sh/uv/) Node.js 24 with npm and GNU Make. Run these commands from the repository root on Linux, macOS or Windows with WSL2. CI uses uv 0.13.13. The first setup needs network access to fetch the locked wheels. No database service, API key or paid data is needed.
+Use Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 24 with npm and GNU Make. The full test suite and native book also need a C++20 compiler such as g++ 14. Run these commands from the repository root on Linux, macOS or Windows with WSL2. CI uses uv 0.13.13. The first setup needs network access to fetch the locked wheels. No database service, API key or paid data is needed.
 
 ```sh
 make setup
@@ -26,6 +26,9 @@ Open [the local dashboard](http://127.0.0.1:8000) after the last command starts 
 | --- | --- |
 | `make setup` | Synchronises the isolated environment against the checked-in lockfile. |
 | `make check` | Checks formatting, lint, strict types and all unit, integration and property tests. |
+| `make lob` | Compile the C++20 order book. See the [worked replay](docs/order_book.md). |
+| `make verify-lob` | Compare seeded Python and C++ replies, fills and final queues byte for byte. |
+| `make bench-lob` | Verify all inputs, then measure p50, p95, p99 and batch throughput. See [measured results](benchmarks/results.json). |
 | `make ingest` | Generates 142 synthetic bars across 71 sessions and two instruments, then validates and writes the snapshot. |
 | `make ingest INPUT=examples/valid` | Imports the small four-session example. Set `STORE` to choose the output directory. |
 | `make dev` | Build React and serve FastAPI on 127.0.0.1:8000. Stop with Ctrl+C. |

@@ -46,3 +46,9 @@ Use the dated Zerodha delivery example in [the research protocol](research.md), 
 ## Phase 5 · Dashboard
 
 Serve the private React build from the same loopback FastAPI process as the HTTP and WebSocket routes. Use the existing experiment registry, charge model and simulator for all backtests. Send monetary values as decimal integer strings and render them using BigInt. Replay uses its own durable SQLite account. Publish full sequenced snapshots to tolerate reconnects. A separate export embeds only synthetic results in one offline HTML file.
+
+## Phase 6 · Standalone synthetic matching
+
+Use input sequence for arrival priority and integer paise for limit prices. Resting orders set execution prices. The lab permits same-price size reductions in place. Repricing or adding size forfeits priority. Use independently implemented Python and C++20 cores and check both against a scan-based reference on small streams. Require identical replay bytes before timing large streams. Keep timing outside the core and keep synthetic queues separate from daily-bar execution.
+
+The existing CLI and dashboard pin Python source digests. Adding a module can invalidate an earlier research or paper checkpoint. Keep the original checkout and store to reproduce those sessions. Running the book needs no market data or existing account.

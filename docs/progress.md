@@ -53,3 +53,9 @@ The replay uses a recorded clock. There is no live feed, broker connection, web 
 ## Phase 5 · SIMULATED dashboard
 
 Added the [dashboard and API](dashboard.md). Run `make setup` and `make dev` locally. Build the read-only example with `make demo`. Browser tests cover a real backtest, comparison, risk rejection, positions, paper halt across two tabs, mobile navigation and offline use. The dashboard acts like a bank statement viewer. It displays the ledger's records and keeps each simulation separate. There is no live brokerage integration, public API or hosted deployment.
+
+## Phase 6 · Synthetic limit order book
+
+Built Python first, then C++20. Five benchmark streams produced 157,209 identical trades from 500,000 commands. Run `make verify-lob` for parity or `make bench-lob` for parity and timings. The [method and worked example](order_book.md) cover priority, partial fills, price changes, measurement and limitations.
+
+Imagine a queue of sellers at each price. A buyer visits the lowest eligible price first. At that price the earliest seller goes first. A seller requesting a larger place in the queue must rejoin at the back. These synthetic queues do not represent the historical exchange book.
