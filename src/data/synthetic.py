@@ -10,11 +10,13 @@ def money(paise: int) -> str:
     return f"{paise // 100}.{paise % 100:02}"
 
 
-def generate(seed: int) -> Inputs:
+def generate(seed: int, days: int = 100) -> Inputs:
+    if days < 100:
+        raise ValueError("synthetic fixtures require at least 100 calendar days")
     rng = Random(seed)
     out = {name: [header] for name, header in HEADERS.items()}
     start = date(2025, 1, 1)
-    dates = [start + timedelta(days=i) for i in range(100)]
+    dates = [start + timedelta(days=i) for i in range(days)]
     sessions = []
     for d in dates:
         opened = d.weekday() < 5 and d != date(2025, 2, 5)

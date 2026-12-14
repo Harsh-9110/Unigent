@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -44,3 +45,19 @@ def test_h_metrics_and_flat_path() -> None:
     assert m["net_paise"] == 8
     flat = statistics(100, [100, 100])
     assert flat["sharpe"] is None and Decimal(flat["volatility_pct"]) == 0
+
+
+def test_invalid_or_incomplete_tariff_fails_closed(tmp_path: Path) -> None:
+    from src.execution.charges import DEFAULT
+
+    original = DEFAULT.read_text()
+    path = tmp_path / "fees.toml"
+    for before, after in [
+        ("2026-03-01", "2026-02-28"),
+        ("2026-03-01", "2026-03-02"),
+        ("sebi = 1000", ""),
+        ("https://", "http://"),
+    ]:
+        path.write_text(original.replace(before, after))
+        with pytest.raises(ValueError):
+            Schedule.read(path)

@@ -17,3 +17,4 @@ jobs:
       - run: make setup
       - run: make check
       - run: make ingest && make dev && make backtest && make backtest STRATEGY=hold
+      - run: make research && make research

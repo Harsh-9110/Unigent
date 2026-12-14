@@ -1,7 +1,7 @@
 """Canonical JSON trace. No host paths, elapsed time or wall clock."""
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from hashlib import sha256
 
@@ -43,6 +43,7 @@ class Result:
     fee_model: str = "synthetic-per-share-v1"
     fee_digest: str = ""
     cost_multiple: int = 1
+    metrics: dict[str, object] = field(default_factory=dict)
 
     def encode(self) -> bytes:
         return encode(

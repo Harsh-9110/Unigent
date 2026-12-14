@@ -255,12 +255,15 @@ def run(
     dataset: str = "",
     charges: Schedule | None = None,
     multiple: int = 1,
+    warmup: Market | None = None,
 ) -> Result:
     """The input is a Phase 1 validated Market. Never infer a final liquidation."""
     if not market.bars:
         raise ValueError("empty market")
     if type(multiple) is not int or multiple not in (0, 1, 2):
         raise ValueError("invalid cost multiplier")
+    if charges and (cfg.buy_fee or cfg.sell_fee):
+        raise ValueError("cannot combine per-share and dated charges")
     cfg = replace(
         cfg,
         spread_bps=cfg.spread_bps * multiple,
@@ -280,6 +283,15 @@ def run(
         actions[a.ex_date].append(a)
         seen.add(a.action_id)
     ordered = sorted(market.bars, key=lambda b: (b.session, b.instrument_id))
+    if warmup:
+        for bar in sorted(warmup.bars, key=lambda b: (b.session, b.instrument_id)):
+            if bar.session >= ordered[0].session or bar.available_at >= ordered[0].available_at:
+                raise ValueError("warm-up overlaps evaluation")
+            engine.history[bar.instrument_id].append(bar)
+        for action in warmup.actions:
+            if action.ex_date >= ordered[0].session or action.known_at >= ordered[0].available_at:
+                raise ValueError("action overlaps evaluation")
+            engine.actions[action.instrument_id].append(action)
     for step, (session, group) in enumerate(groupby(ordered, key=lambda b: b.session)):
         engine.session_batch(step, list(group), actions.pop(session, []))
     if actions:

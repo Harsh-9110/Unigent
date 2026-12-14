@@ -6,9 +6,11 @@ INPUT ?=
 STORE ?= artifacts/datasets
 STRATEGY ?= ma
 CONFIG ?= configs/simulation.toml
-export INPUT STORE SEED STRATEGY CONFIG
+COST ?= 1
+RESEARCH_SEED ?= 314159
+export INPUT STORE SEED STRATEGY CONFIG COST RESEARCH_SEED
 
-.PHONY: setup check ingest backtest dev
+.PHONY: setup check ingest backtest dev research final
 setup:
 	$(UV) sync --locked
 
@@ -25,4 +27,7 @@ dev:
 	$(CLI) inspect --store "$$STORE" --input "$$INPUT" --seed "$$SEED"
 
 backtest:
-	$(CLI) backtest --store "$$STORE" --input "$$INPUT" --seed "$$SEED" --strategy "$$STRATEGY" --config "$$CONFIG"
+	$(CLI) backtest --store "$$STORE" --input "$$INPUT" --seed "$$SEED" --strategy "$$STRATEGY" --config "$$CONFIG" --cost "$$COST"
+
+research final:
+	$(CLI) $@ --store "$$STORE" --input "$$INPUT" --seed "$$RESEARCH_SEED" --config "$$CONFIG"

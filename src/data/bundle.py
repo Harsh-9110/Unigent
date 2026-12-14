@@ -92,9 +92,14 @@ def verify(folder: Path) -> dict[str, Any]:
 
 
 def ingest(
-    store: Path, *, source: Path | None = None, seed: int = 42, config: Path = CONFIG
+    store: Path,
+    *,
+    source: Path | None = None,
+    seed: int = 42,
+    config: Path = CONFIG,
+    days: int = 100,
 ) -> Path:
-    files = read_inputs(source) if source else generate(seed)
+    files = read_inputs(source) if source else generate(seed, days)
     cfg = config.read_bytes()
     policy = tomllib.loads(cfg.decode())
     if set(policy) != {"max_jump_bps"}:
