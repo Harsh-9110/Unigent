@@ -36,3 +36,12 @@ def test_daily_loss_equal_limit_and_invalid_policy() -> None:
     assert g.halt == "DAILY_LOSS"
     with pytest.raises(ValueError):
         Limits(max_shares=0)
+
+
+def test_pending_buys_consume_position_capacity() -> None:
+    g = Gateway(Limits(max_shares=5))
+    g.observe(T, T, T)
+    b = Ledger(5000)
+    assert g.review(Order("1", "A", "BUY", 4, 100, 0, 1), b, Config(), T, None) is None
+    assert g.review(Order("2", "A", "BUY", 2, 100, 0, 1), b, Config(), T, None) == "MAX_POSITION"
+    assert b.available == 4600

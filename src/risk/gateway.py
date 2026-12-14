@@ -87,3 +87,6 @@ class Gateway:
                 return str(exc)
             raise
         return None
+
+
+DEFAULT_LIMITS = Limits()

@@ -15,7 +15,7 @@ from src.execution.charges import CostBook, Schedule
 from src.execution.exchange import Config, match, protection
 from src.execution.orders import Fill, Order, Side, State
 from src.portfolio.ledger import Balance, Ledger
-from src.risk.gateway import Gateway, Limits
+from src.risk.gateway import DEFAULT_LIMITS, Gateway, Limits
 from src.strategy.interface import Strategy, View
 
 from .result import Result
@@ -284,7 +284,7 @@ def run(
     charges: Schedule | None = None,
     multiple: int = 1,
     warmup: Market | None = None,
-    limits: Limits = Limits(),
+    limits: Limits = DEFAULT_LIMITS,
 ) -> Result:
     """The input is a Phase 1 validated Market. Never infer a final liquidation."""
     if not market.bars:

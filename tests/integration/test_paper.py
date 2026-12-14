@@ -8,9 +8,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from src.paper.broker import PaperBroker
-from src.paper.feed import ReplayFeed
-from src.paper.store import IntegrityError, StaleWriter
 
 from src.backtest.engine import run
 from src.data.market import load
@@ -19,6 +16,9 @@ from src.data.synthetic import generate
 from src.execution.charges import Schedule
 from src.execution.exchange import Config
 from src.execution.orders import State
+from src.paper.broker import PaperBroker
+from src.paper.feed import ReplayFeed
+from src.paper.store import IntegrityError, StaleWriter
 from src.risk.gateway import Limits
 from src.strategy.interface import BuyAndHold, MovingAverage
 
@@ -239,3 +239,54 @@ def test_configured_database_roundtrip(tmp_path: Path) -> None:
         assert p.result().digest == digest
         assert not p.send(FEED[1])
         p.reconcile()
+
+
+def test_calendar_grace_and_stale_handle_after_rollback(tmp_path: Path) -> None:
+    path = tmp_path / "db"
+    with broker(path) as p:
+        p.replay(3)
+        p.control("tick", "sunday", FEED[2].at + timedelta(days=2))
+        assert p.fresh and not p.halt
+        p.control("tick", "grace", FEED[3].at + timedelta(seconds=300))
+        assert p.fresh and not p.halt
+        with (
+            patch.object(p.store, "append", side_effect=OSError("disk full")),
+            pytest.raises(OSError),
+        ):
+            p.send(FEED[3])
+        with pytest.raises(IntegrityError):
+            p.result()
+    with broker(path) as p:
+        assert p.cursor == 3 and p.send(FEED[3]) and not p.halt
+
+
+def test_reset_cannot_clear_conflicting_command_or_corruption(tmp_path: Path) -> None:
+    path = tmp_path / "db"
+    with broker(path) as p:
+        p.send(FEED[0])
+        assert p.control("kill", "id")
+        assert not p.control("reset", "id")
+        assert p.halt == "CONFLICT"
+        assert not p.send(FEED[1])
+    with broker(path) as p:
+        assert p.halt == "CONFLICT"
+    with broker(tmp_path / "post") as p:
+        p.replay(3)
+        p.control("kill", "stop")
+        with sqlite3.connect(tmp_path / "post") as c:
+            c.execute("DELETE FROM paper_postings")
+        with pytest.raises(IntegrityError):
+            p.control("reset", "review")
+        with pytest.raises(IntegrityError):
+            p.send(FEED[3])
+
+
+def test_no_implicit_new_run_on_control_or_remote_database(tmp_path: Path) -> None:
+    with pytest.raises(IntegrityError, match="unknown"):
+        PaperBroker(tmp_path / "db", "typo", FEED, BuyAndHold(), CFG, create=False)
+    for url in (
+        "postgresql+psycopg://remote.invalid/db",
+        "postgresql+psycopg://127.0.0.1/db?host=example.org",
+    ):
+        with pytest.raises(ValueError, match="local"):
+            PaperBroker(url, "test", FEED, BuyAndHold(), CFG)
