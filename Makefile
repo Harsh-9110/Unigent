@@ -13,17 +13,19 @@ export INPUT STORE SEED STRATEGY CONFIG COST RESEARCH_SEED
 .PHONY: setup check ingest backtest dev research final
 setup:
 	$(UV) sync --locked
+	npm --prefix web ci --no-fund --no-audit
 
 check:
 	$(RUN) ruff format --check .
 	$(RUN) ruff check .
 	$(RUN) mypy src tests
 	$(RUN) pytest -q
+	npm --prefix web run check
 
 ingest:
 	$(CLI) ingest --store "$$STORE" --input "$$INPUT" --seed "$$SEED"
 
-dev:
+inspect:
 	$(CLI) inspect --store "$$STORE" --input "$$INPUT" --seed "$$SEED"
 
 backtest:
@@ -39,3 +41,17 @@ export ACTION RUN_ID RISK COUNT COMMAND_ID AT
 .PHONY: paper
 paper:
 	$(RUN) python -m src.paper "$$ACTION" --run-id "$$RUN_ID" --store "$$STORE" --input "$$INPUT" --seed "$$SEED" --strategy "$$STRATEGY" --config "$$CONFIG" --risk "$$RISK" --count "$$COUNT" --command-id "$$COMMAND_ID" --at "$$AT"
+
+.PHONY: inspect dashboard build demo e2e
+build:
+	npm --prefix web run build
+
+dev dashboard: build
+	$(RUN) uvicorn src.api.app:local --factory --host 127.0.0.1 --port 8000
+
+demo:
+	npm --prefix web run demo
+	$(RUN) python -m src.api.demo
+
+e2e: build demo
+	npm --prefix web test
