@@ -1,0 +1,7 @@
+# Illustrative paper-account limits. Money is in paise.
+max_order_paise = 10000000
+max_shares = 10000
+daily_loss_paise = 500000
+orders_per_second = 20
+max_lag_seconds = 300
+max_publication_seconds = 7200

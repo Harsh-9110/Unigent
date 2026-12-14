@@ -31,3 +31,11 @@ backtest:
 
 research final:
 	$(CLI) $@ --store "$$STORE" --input "$$INPUT" --seed "$$RESEARCH_SEED" --config "$$CONFIG"
+
+ACTION ?= run
+RUN_ID ?= demo
+RISK ?= configs/risk.toml
+export ACTION RUN_ID RISK COUNT COMMAND_ID AT
+.PHONY: paper
+paper:
+	$(RUN) python -m src.paper "$$ACTION" --run-id "$$RUN_ID" --store "$$STORE" --input "$$INPUT" --seed "$$SEED" --strategy "$$STRATEGY" --config "$$CONFIG" --risk "$$RISK" --count "$$COUNT" --command-id "$$COMMAND_ID" --at "$$AT"

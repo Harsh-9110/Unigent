@@ -6,6 +6,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+        env:
+          POSTGRES_DB: unigent
+          POSTGRES_USER: unigent
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U unigent -d unigent"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      UNIGENT_TEST_DB: postgresql+psycopg://unigent:ci-${{ github.run_id }}@127.0.0.1:5432/unigent
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,3 +32,9 @@ jobs:
       - run: make check
       - run: make ingest && make dev && make backtest && make backtest STRATEGY=hold
       - run: make research && make research
+      - name: Resume a paper account across PostgreSQL connections
+        run: |
+          export UNIGENT_PAPER_DB="$UNIGENT_TEST_DB"
+          make paper COUNT=12
+          make paper
+          make paper ACTION=reconcile

@@ -55,3 +55,37 @@ def test_cutoff_hides_future_summary_and_cli_rejects_absent_inputs(tmp_path: Pat
     ]
     failure = invoke("ingest", "--input", str(tmp_path / "absent"), *args)
     assert failure.returncode == 1 and "Rejected" in failure.stderr
+
+
+def test_paper_cli_recovers_and_cancels_hold(tmp_path: Path) -> None:
+    def call(*args: str, code: int = 0) -> dict[str, object]:
+        env = os.environ.copy()
+        env.pop("UNIGENT_PAPER_DB", None)
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "src.paper",
+                "--store",
+                str(tmp_path),
+                "--strategy",
+                "hold",
+                *args,
+            ],
+            text=True,
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        assert proc.returncode == code, (proc.stderr, proc.stdout)
+        return dict(json.loads(proc.stdout))
+
+    start = call("run", "--count", "1")
+    assert start["open_orders"] == 2
+    stopped = call("kill", "--command-id", "manual")
+    assert stopped["open_orders"] == 0 and stopped["halt"] == "KILL"
+    assert call("run", code=2)["digest"] == stopped["digest"]
+    assert call("step")["fills"] == 0
+    resumed = call("reset", "--command-id", "review")
+    assert resumed["halt"] == ""
+    assert call("reconcile")["digest"] == resumed["digest"]

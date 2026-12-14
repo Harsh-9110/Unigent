@@ -1,4 +1,4 @@
-# Optional future paper-mode store. Phase 1 requires no database server.
+# Optional loopback database for durable paper sessions.
 services:
   postgres:
     image: postgres:17.6-alpine
