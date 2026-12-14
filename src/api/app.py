@@ -13,9 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .lab import Lab, Trial
-from .paper import Action, Desk
-from .view import MODE, Data
+from .public import PUBLIC, demo_mode, read_only
 
 DIST = Path(__file__).resolve().parents[2] / "web/dist"
 
@@ -28,6 +26,12 @@ class Command(BaseModel):
 def create_app(
     store: Path = Path("artifacts/datasets"), source: Path | None = None, seed: int = 42
 ) -> FastAPI:
+    if demo_mode():
+        raise RuntimeError("DEMO_MODE forbids private API initialization")
+    from .lab import Lab, Trial
+    from .paper import Action, Desk
+    from .view import MODE, Data
+
     token = secrets.token_urlsafe(32)
     lab: Lab
     desk: Desk
@@ -119,8 +123,8 @@ def create_app(
 
 
 def local() -> FastAPI:
-    if os.getenv("DEMO_MODE", "").lower() in ("true", "1", "yes"):
-        raise RuntimeError("Serve only web/dist-demo in demo mode")
+    if demo_mode():
+        return read_only(PUBLIC)
     directory = os.getenv("INPUT")
     return create_app(
         Path(os.getenv("STORE", "artifacts/datasets")),

@@ -18,7 +18,7 @@ setup:
 check:
 	$(RUN) ruff format --check .
 	$(RUN) ruff check .
-	$(RUN) mypy src tests benchmarks
+	$(RUN) mypy src tests benchmarks tools
 	$(RUN) pytest -q
 	npm --prefix web run check
 
@@ -46,9 +46,12 @@ paper:
 build:
 	npm --prefix web run build
 
-dev dashboard: build
+DEMO_MODE ?= 0
+export DEMO_MODE
+dev dashboard: $(if $(filter 0 no false off,$(DEMO_MODE)),build,demo)
 	$(RUN) uvicorn src.api.app:local --factory --host 127.0.0.1 --port 8000
 
+demo: export DEMO_MODE=1
 demo:
 	npm --prefix web run demo
 	$(RUN) python -m src.api.demo
@@ -70,3 +73,7 @@ LOB_SEEDS ?= 101 202 303 404 505
 bench-lob verify-lob:
 	$(MAKE) -B lob
 	$(RUN) python -m benchmarks.lob --count $(LOB_COUNT) --seeds $(LOB_SEEDS) --compiler "$(CXX)" --flags "$(LOB_FLAGS)" $(if $(filter verify-lob,$@),--verify-only,)
+
+.PHONY: audit-history
+audit-history:
+	$(RUN) python tools/audit_history.py
