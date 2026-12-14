@@ -26,7 +26,7 @@ def test_engine_projection_comparison_retries_and_risk(tmp_path: Path) -> None:
         )
         assert current["mode"] == "SIMULATED" and current["strategy"] == "MovingAverage"
         assert [int(p["equity"]) for p in current["curve"]] == [b.equity for b in expected.curve]
-        assert current["fills"][0]["fee"] == str(expected.fills[0].fee)
+        assert current["fills"][-1]["fee"] == str(expected.fills[0].fee)
         assert current["positions"] and len(current["orders"]) == len(expected.orders)
         assert len(current["timeline"]) == sum(e.kind == "ORDER" for e in expected.events)
         trial = {"strategy": "hold", "shares": 12000, "cost": 2}
@@ -77,7 +77,7 @@ def test_paper_stream_kill_and_restart(tmp_path: Path) -> None:
             assert response.status_code == 200, response.text
             return dict(response.json())
 
-        with c.websocket_connect("/api/stream", headers={"Origin": BASE}) as ws:
+        with c.websocket_connect("ws://127.0.0.1:8000/api/stream", headers={"Origin": BASE}) as ws:
             assert ws.receive_json()["paper"]["cursor"] == 0
             first = command("step", "once", 0)
             assert first["cursor"] == 1
@@ -96,3 +96,20 @@ def test_paper_stream_kill_and_restart(tmp_path: Path) -> None:
             )
     with TestClient(create_app(tmp_path), base_url=BASE) as c:
         assert c.get("/api/paper").json() == killed
+
+
+def test_demo_export_isolated_from_private_inputs(tmp_path: Path) -> None:
+    import json
+
+    import pytest
+
+    from src.api.demo import export
+
+    with pytest.MonkeyPatch.context() as env:
+        env.setenv("INPUT", "examples/valid")
+        env.setenv("STORE", str(tmp_path / "private"))
+        export(tmp_path / "results.json")
+    result = json.loads((tmp_path / "results.json").read_bytes())
+    assert len(result["runs"]) == 2
+    assert all(r["source"] == "synthetic" and r["mode"] == "SIMULATED" for r in result["runs"])
+    assert not (tmp_path / "private").exists()
