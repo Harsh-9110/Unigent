@@ -35,3 +35,9 @@ Wrote [six hand-calculated trades](worked_examples.md), committed failing tests,
 Run `make setup`, `make check`, `make backtest` and `make backtest STRATEGY=hold`. Seed 42 on the default artificial market produced net changes of −6,440 paise for the moving-average fixture and −4,740 paise for buy-and-hold. The former finished with one open order. These numbers test accounting only.
 
 The trace records the final state and completed postings. It cannot yet restart a paper session after a crash. Settlement timing and charges remain synthetic. Like an outstanding cheque, a receivable can contribute to the account's value before it becomes spendable.
+
+## Phase 3 · Walk-forward evaluation
+
+Implemented dated, itemised charges, volume-constrained repricing, independent walk-forward folds, a one-shot test claim, experiment records, full account metrics and benchmark comparisons. Run `make research` to reproduce [the validation results](validation.md). No real market observations or capital were used. The final test remains locked. Think of the last block as a sealed exam paper. Reviewing it before choosing the strategy would invalidate the exam.
+
+The rates are sourced, although exact statement reconciliation, separate settlement calendars and terminal liquidation costs remain outside the example.

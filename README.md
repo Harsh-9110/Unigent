@@ -1,6 +1,6 @@
 # Unigent
 
-A local research lab for Indian cash equities. **Phase 2 runs simulated daily orders against validated data.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
+A local research lab for Indian cash equities. **Phase 3 compares simulated strategies after estimated Indian delivery charges.** Reproduce a strategy decision, follow a partial fill and check cash, positions and fees in a balanced journal. No broker connection or live execution exists.
 
 ## Quick start
 
@@ -13,6 +13,7 @@ make ingest SEED=42
 make dev SEED=42
 make backtest SEED=42
 make backtest SEED=42 STRATEGY=hold
+make research
 ```
 
 On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locked python -m src.data inspect --seed 42`. The CLI works from the project root.
@@ -25,12 +26,19 @@ On Windows PowerShell without Make, run `uv sync --locked`, then `uv run --locke
 | `make ingest INPUT=examples/valid` | Imports the small four-session example. Set `STORE` to choose the output directory. |
 | `make dev` | Runs the local data inspector with a DuckDB summary. It exits after printing the table. No port is opened. |
 | `make backtest` | Runs the moving-average fixture. Use STRATEGY=hold for buy-and-hold. Use CONFIG to select another simulation TOML. |
+| `make research` | Run four walk-forward folds, compare 0×, 1× and 2× costs and freeze the selection. The last fifth stays locked. |
+
+## Research and test access
+
+See the [measured cost comparison](docs/validation.md) and [methodology](docs/research.md). On PowerShell run `uv run --locked python -m src.data research`. The default study uses a new 500-calendar-day synthetic sample with seed 314159. Use `RESEARCH_SEED` to designate an independent experiment. The shorter standalone example retains seed 42. Run `make backtest COST=0`, `make backtest COST=1` or `make backtest COST=2` for a full-sample diagnostic on that shorter fixture.
+
+For permitted private inputs, start directly with `make research INPUT=private/my-sample` using **at least 63 sessions**. Use the same store for the project. Inspecting or fully backtesting the data through the CLI first disqualifies that sample from new holdout claims. The test command is intentionally separate. Read the single-use warning in the methodology before using it.
 
 ## Run and audit a simulation
 
-On PowerShell use `uv run --locked python -m src.data backtest --seed 42 --strategy ma`. For an existing dataset replace DATASET_PATH in `uv run --locked python -m src.data backtest --bundle DATASET_PATH --strategy hold`. Use the directory of a sealed dataset, including the digest as its last path component. You can also pass a private CSV folder with `make backtest INPUT=private/my-sample`. All fees and settlement assumptions remain synthetic even on historical prices.
+On PowerShell use `uv run --locked python -m src.data backtest --seed 42 --strategy ma`. For an existing dataset replace DATASET_PATH in `uv run --locked python -m src.data backtest --bundle DATASET_PATH --strategy hold`. Use the directory of a sealed dataset, including the digest as its last path component. You can also pass a private CSV folder with `make backtest INPUT=private/my-sample`. The CLI applies a dated delivery fee estimate. Settlement still uses a next-observed-session assumption.
 
-The default [simulation configuration](configs/simulation.toml) uses ₹1,00,000, integer paise, fictional per-share charges and a one-paisa tick. Spread is the full width in basis points. Half applies to each side, plus slippage. Protection is relative to the decision close. Delay counts **extra** sessions after the next eligible session. Participation limits the fraction of daily volume available to an already accepted order. All fields are required. Do not use these inputs to estimate actual Indian broker charges.
+The default [simulation configuration](configs/simulation.toml) uses ₹1,00,000, integer paise, the [dated cost schedule](configs/india.toml) and a one-paisa tick. Spread is the full width in basis points. Half applies to each side, plus slippage. Protection is relative to the decision close. Delay counts **extra** sessions after the next eligible session. Participation limits the fraction of daily volume available to an already accepted order. All fields are required. The estimate has not been matched to a private contract note or funds statement.
 
 The output is a canonical UTF-8 JSON file at `artifacts/datasets/runs/<sha256>.json`. It contains the pinned dataset digest and seed, parameters, events in processing order, all order outcomes, fills, end-of-session balances and signed journal entries. Money is represented as integer paise. Use an integer-preserving reader. Compare file hashes with `sha256sum` or PowerShell's `Get-FileHash`. The source and environment must be held fixed when comparing reruns.
 
@@ -42,7 +50,7 @@ The output is a canonical UTF-8 JSON file at `artifacts/datasets/runs/<sha256>.j
 4. A trusted local strategy implements [on_close(view)](src/strategy/interface.py) and returns target whole-share counts by stable instrument ID. Its read-only snapshot includes adjusted price windows, raw closes, ownership and available cash. Optional positive `lookback` limits the history provided. Omitted IDs retain pending orders. A changed target cancels and replaces an outstanding order. An unchanged pending target keeps its original eligibility. Targets are processed in ID order against shared cash.
 5. Each order reserves the worst permitted buy cost and fees, or settled shares and sale fees. It can be rejected for insufficient cash or shares. Sale proceeds and unsettled purchases remain locked until settlement.
 
-The fixtures use ten shares per instrument. Buy-and-hold submits a single initial target. The moving-average fixture targets ten when the three-session average exceeds the ten-session average, otherwise zero, after warm-up. These are deterministic engineering examples. Their results on fictional prices provide no evidence of investment performance.
+The standalone backtest fixtures use ten shares per instrument. Research uses equal starting cash budgets. Buy-and-hold submits a single initial target. The moving-average fixture targets ten when the three-session average exceeds the ten-session average, otherwise zero, after warm-up. These are deterministic engineering examples. Their results on fictional prices provide no evidence of investment performance.
 
 ### Verify the release checks
 
@@ -55,7 +63,7 @@ Read [the six hand calculations](docs/worked_examples.md) and run `uv run --lock
 | 3. Ledger accuracy | Hypothesis compares each session with an independent per-share FIFO model. Rebuild account totals from balanced postings. |
 | 6. Replay | Compare canonical bytes and SHA-256 in repeated runs, reordered inputs and independent CLI processes in different timezones. |
 
-Phase 2 has no live clock, durable crash recovery, real settlement schedule, loss-limit gateway, feed watchdog or kill switch. A missing mark for a held or pending instrument stops the simulation. Only use trusted Python strategies. The snapshot boundary is not a sandbox for untrusted code.
+The simulator has no live clock, durable crash recovery, real settlement schedule, loss-limit gateway, feed watchdog or kill switch. A missing mark for a held or pending instrument stops the simulation. Only use trusted Python strategies. The snapshot boundary is not a sandbox for untrusted code.
 
 ### Reproduce a corporate action by hand
 
@@ -95,6 +103,6 @@ uv run --locked pytest -q tests/integration/test_import.py -k bad_file
 
 Every file in [examples/broken](examples/broken) replaces only `bars.csv` in a temporary copy of the valid example. Tests require a matching error and no published output. The rejected cases cover duplicate bars, invalid OHLC, missing sessions, obsolete symbols, jumps, negative volume, closed sessions and sub-paisa prices.
 
-**Limits.** The initial importer validates a bounded in-memory slice. For large universes, supply smaller windows with sufficient reference history and measure memory first. The synthetic calendar is fictional. The Compose file reserves an optional loopback PostgreSQL service for a later phase. Leave its profile off for data work. The full trace is kept in memory. No dashboard, verified broker fees or performance study is included.
+**Limits.** The initial importer validates a bounded in-memory slice. For large universes, supply smaller windows with sufficient reference history and measure memory first. The synthetic calendar is fictional. The Compose file reserves an optional loopback PostgreSQL service for a later phase. Leave its profile off for data work. The full trace is kept in memory. No dashboard, live execution or verified historical profitability is included.
 
 See the [design](docs/design.md), [decision record](docs/decisions.md) and [progress](docs/progress.md).
