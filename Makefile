@@ -55,3 +55,11 @@ demo:
 
 e2e: build demo
 	npm --prefix web test
+
+LOB_FLAGS = -std=c++20 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror
+.PHONY: lob
+lob: artifacts/bin/lob
+
+artifacts/bin/lob: native/lob/main.cpp native/lob/book.hpp Makefile
+	mkdir -p artifacts/bin
+	$(CXX) $(LOB_FLAGS) $< -o $@
