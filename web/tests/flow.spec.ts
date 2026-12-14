@@ -121,7 +121,9 @@ test("phone navigation and error handling", async ({ page }) => {
 test("static simulated demo reads only exported data", async ({ page }) => {
   const calls: string[] = [];
   page.on("request", (r) => {
-    if (r.url().includes("/api/") || r.method() !== "GET") calls.push(r.url());
+    if (r.url() !== "http://127.0.0.1:8175/" || r.method() !== "GET") {
+      calls.push(r.url());
+    }
   });
   page.on("websocket", (s) => calls.push(s.url()));
   await page.goto("http://127.0.0.1:8175/");
@@ -129,6 +131,10 @@ test("static simulated demo reads only exported data", async ({ page }) => {
   await expect(page.locator("header")).toContainText("SIMULATED");
   await expect(page.getByText("Run backtest")).toHaveCount(0);
   await expect(page.getByText("Kill switch")).toHaveCount(0);
+  await expect(page.locator("form")).toHaveCount(0);
+  await expect(
+    page.locator('meta[http-equiv="Content-Security-Policy"]'),
+  ).toHaveAttribute("content", /connect-src 'none'/);
   await click(page, "Compare");
   await expect(page.getByRole("table")).toContainText("Sharpe ratio");
   expect(calls).toEqual([]);
