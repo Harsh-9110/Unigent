@@ -1,5 +1,7 @@
 """One SQL transaction per session or control. The head fences concurrent writers."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -122,6 +124,29 @@ class Store:
                 raise ValueError("use a local PostgreSQL URL without parameters")
         self.engine = create_engine(url, hide_parameters=True)
         meta.create_all(self.engine)
+        self._locked: Connection | None = None
+
+    @contextmanager
+    def _connection(self) -> Iterator[Connection]:
+        if self._locked is not None:
+            yield self._locked
+            return
+        with self.engine.begin() as c:
+            if c.dialect.name == "sqlite":
+                # sqlite3 legacy transactions otherwise begin only at first DML.
+                c.exec_driver_sql("BEGIN IMMEDIATE")
+            yield c
+
+    @contextmanager
+    def exclusive(self) -> Iterator[None]:
+        # read() takes the PostgreSQL head row FOR UPDATE. Keep that lock
+        # through the subsequent control commit on this same connection.
+        with self._connection() as c:
+            self._locked = c
+            try:
+                yield
+            finally:
+                self._locked = None
 
     def _write(self, c: Connection, table: Table, rows: dict[str, str]) -> None:
         if rows:
@@ -135,7 +160,7 @@ class Store:
         return {k: v for k, v in c.execute(stmt)}
 
     def read(self, initial: str, opening: list[Entry], create: bool) -> History:
-        with self.engine.begin() as c:
+        with self._connection() as c:
             stmt = select(runs).where(runs.c.run_id == self.run_id).with_for_update()
             row = c.execute(stmt).mappings().one_or_none()
             tip = digest(self.manifest)
@@ -173,7 +198,7 @@ class Store:
         self, old: Head, payload: str, projection: str, trades: list[Fill], journal: list[Entry]
     ) -> Head:
         new = Head(old.revision + 1, digest(old.tip + payload), projection)
-        with self.engine.begin() as c:
+        with self._connection() as c:
             stmt = update(runs).where(
                 runs.c.run_id == self.run_id,
                 runs.c.manifest == self.manifest,

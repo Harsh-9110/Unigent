@@ -290,3 +290,44 @@ def test_no_implicit_new_run_on_control_or_remote_database(tmp_path: Path) -> No
     ):
         with pytest.raises(ValueError, match="local"):
             PaperBroker(url, "test", FEED, BuyAndHold(), CFG)
+
+
+def test_kill_from_older_console_preserves_newer_committed_fill(tmp_path: Path) -> None:
+    db = tmp_path / "db"
+    with broker(db) as console, broker(db) as writer:
+        writer.replay(2)
+        prior = writer.result().fills
+        assert prior and console.control("kill", "panic")
+        assert console.result().fills == prior and console.halt == "KILL"
+        with pytest.raises(StaleWriter):
+            writer.send(FEED[2])
+    with broker(db) as p:
+        assert p.cursor == 2 and p.halt == "KILL" and not p.open_orders
+
+
+def test_stale_valuation_does_not_reset_loss_baseline(tmp_path: Path) -> None:
+    bars = tuple(
+        replace(f.bars[0], open=price, close=price, high=price, low=price, volume=100)
+        for f, price in zip(FEED[:5], (1000, 1000, 900, 900, 900), strict=True)
+    )
+    feed = ReplayFeed(Market(bars, ()))
+
+    def opened() -> PaperBroker:
+        return PaperBroker(
+            tmp_path / "db",
+            "loss",
+            feed,
+            BuyAndHold(),
+            Config(),
+            limits=Limits(daily_loss_paise=900),
+        )
+
+    with opened() as p:
+        p.replay(2)
+        p.send(feed[2], received=feed[2].at + timedelta(seconds=301))
+        assert not p.fresh
+    with opened() as p:
+        p.send(feed[3])
+        assert p.fresh and not p.control("reset", "still-breached")
+        p.send(feed[4])
+        assert p.control("reset", "next-day")

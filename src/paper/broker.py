@@ -166,6 +166,19 @@ class PaperBroker:
             raise ValueError("invalid command")
         if kind == "tick" and at is None:
             raise ValueError("tick requires an instant")
+        if kind in {"kill", "disconnect"}:
+            if not self._ready:
+                raise IntegrityError("reopen account first")
+            try:
+                with self.store.exclusive():
+                    self._account, self._head = self._recover()
+                    return self._control(kind, command_id, at)
+            except BaseException:
+                self._ready = False
+                raise
+        return self._control(kind, command_id, at)
+
+    def _control(self, kind: str, command_id: str, at: datetime | None) -> bool:
         prior = self.account.commands.get(command_id)
         if prior is not None:
             return False if prior == (kind, at) else self._block("CONFLICT")

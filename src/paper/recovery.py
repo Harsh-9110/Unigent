@@ -51,6 +51,7 @@ class Account:
                 connected=g.connected,
                 fresh=g.fresh,
                 breach=g.breach,
+                last_fresh_equity=e.last_fresh_equity,
                 commands=self.commands,
                 attempts=list(g.attempts),
                 seen=sorted(g.seen),
@@ -201,7 +202,7 @@ class Account:
             balance = self.balance
             require(asdict(balance) == d["balance"], "ledger mismatch")
             if ev.kind == "MARK":
-                e.gateway.mark(e.curve[-1].equity if e.curve else e.cfg.cash, balance.equity)
+                e.check_loss(balance.equity)
         elif ev.kind == "HALT":
             e.gateway.stop(d["reason"])
         elif ev.kind not in {"SIGNAL", "CHARGES"}:

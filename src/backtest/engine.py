@@ -26,6 +26,7 @@ class SessionEngine:
         self, strategy: Strategy, cfg: Config, costs: CostBook | None, limits: Limits
     ) -> None:
         self.gateway = Gateway(limits)
+        self.last_fresh_equity = cfg.cash
         self.costs = costs
         self.cfg = cfg
         self.strategy = strategy
@@ -150,12 +151,18 @@ class SessionEngine:
             balance=asdict(self.book.snapshot(self.marks())),
         )
 
+    def check_loss(self, equity: int) -> bool:
+        if not self.gateway.fresh:
+            return False
+        breached = self.gateway.mark(self.last_fresh_equity, equity)
+        self.last_fresh_equity = equity
+        return breached
+
     def decide(self) -> None:
         marks = self.marks()
         balance = self.book.snapshot(marks)
         self.emit("MARK", balance=asdict(balance))
-        previous = self.curve[-1].equity if self.curve else self.cfg.cash
-        if self.gateway.mark(previous, balance.equity):
+        if self.check_loss(balance.equity):
             self.emit("HALT", reason="DAILY_LOSS")
             self.cancel_all()
         if self.gateway.halt:
