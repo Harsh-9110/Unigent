@@ -41,3 +41,25 @@ Start with 5,000. Buy three at 1,000 without fees, then settle. A 2-for-1 split 
 ## F. Residual paise
 
 A lot of one share costing 101 becomes three after a 3-for-1 split. Selling one at 34 disposes of floor(101 / 3) = 33 basis, leaving 68. Selling the last two at 34 removes all 68. Total gross profit is 102 − 101 = 1. A fractional share entitlement must halt rather than lose the fraction.
+
+## G. NSE delivery estimate, January 2025
+
+Take a ₹1,00,000 delivery trade in the selected Zerodha retail example. The lines below are **paise** and use the dated assumptions in the [charge configuration](../configs/india.toml). The model rounds STT to the nearest rupee and other lines to paise, half up, on cumulative turnover per instrument, side and day. Real statement aggregation may differ.
+
+| Component | Buy | Sell |
+| --- | ---: | ---: |
+| Brokerage | 0 | 0 |
+| STT | 10,000 | 10,000 |
+| NSE transaction | 297 | 297 |
+| IPFT | 10 | 10 |
+| SEBI turnover fee | 10 | 10 |
+| Stamp duty | 1,500 | 0 |
+| DP before GST | 0 | 1,300 |
+| GST on taxable services | 57 | 291 |
+| Total | 11,874 | 11,908 |
+
+For the sale, taxable services sum to 1,617. Multiplying by 18% gives 291.06 paise, rounded to 291. If half the order fills twice, the second incremental charge is the full-day total less the first charge. It includes no second DP debit. At 0× the total is zero. At 2× the buy total is 23,748 paise. Never subtract execution friction again after booking the simulated price.
+
+## H. Equity path
+
+Starting equity 100 and daily endings 120, 90 and 108 give returns +20%, −25% and +20%. Net gain is 8, maximum peak-to-trough loss is 25% and total return is 8%. A constant path has zero volatility and undefined Sharpe.
