@@ -8,6 +8,7 @@ from hashlib import sha256
 from src.events.queue import Event
 from src.execution.exchange import Config
 from src.execution.orders import Fill, Order
+from src.portfolio.journal import Entry
 from src.portfolio.ledger import Balance
 
 
@@ -36,6 +37,9 @@ class Result:
     curve: tuple[Balance, ...]
     orders: tuple[Order, ...]
     fills: tuple[Fill, ...]
+    journal: tuple[Entry, ...]
+    seed: int | None = None
+    source: str = "memory"
 
     def encode(self) -> bytes:
         return encode(

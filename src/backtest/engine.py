@@ -1,6 +1,6 @@
 """Offline engine for validated daily data. No API or broker dependencies."""
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import asdict, is_dataclass
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_EVEN, localcontext
@@ -30,8 +30,12 @@ class _Run:
         self.active: dict[str, Order] = {}
         self.fills: list[Fill] = []
         self.curve: list[Balance] = []
-        self.history: dict[str, list[Bar]] = defaultdict(list)
+        lookback = getattr(strategy, "lookback", None)
+        if lookback is not None and (type(lookback) is not int or lookback < 1):
+            raise ValueError("lookback must be positive")
+        self.history: dict[str, deque[Bar]] = defaultdict(lambda: deque(maxlen=lookback))
         self.actions: dict[str, list[Action]] = defaultdict(list)
+        self.cutoffs: list[datetime] = []
         self.at: datetime
         self.session: date
         self.step: int
@@ -92,7 +96,7 @@ class _Run:
         if o is None or self.step < o.eligible:
             return
         b = self.bars[i]
-        if self.history[i][-(self.step - o.submitted) - 1].available_at >= b.close_at:
+        if self.cutoffs[o.submitted] >= b.close_at:
             self.cancel(o, "MISSED_CUTOFF")
             return
         outcome = match(o, b, self.step, self.cfg)
@@ -208,6 +212,7 @@ class _Run:
         if step and at <= self.at:
             raise ValueError("nonmonotonic availability")
         self.step, self.at, self.session = step, at, first.session
+        self.cutoffs.append(at)
         self.bars = {b.instrument_id: b for b in batch}
         if len(self.bars) != len(batch):
             raise ValueError("duplicate session bar")
@@ -256,4 +261,5 @@ def run(market: Market, strategy: Strategy, cfg: Config, *, dataset: str = "") -
         tuple(engine.curve),
         tuple(engine.orders.values()),
         tuple(engine.fills),
+        tuple(engine.book.journal.entries),
     )

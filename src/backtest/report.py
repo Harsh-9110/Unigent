@@ -1,7 +1,7 @@
 """Verify a sealed CSV snapshot, simulate, and persist only a completed result."""
 
 import tomllib
-from dataclasses import fields
+from dataclasses import fields, replace
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -35,6 +35,7 @@ def simulate(folder: Path, store: Path, strategy_name: str, config: Path) -> Pat
     else:
         raise DataError("unknown strategy")
     result = run(market, strategy, cfg, dataset=folder.name)
+    result = replace(result, seed=manifest["seed"], source=manifest["source"])
     raw_result = result.encode()
     directory = store / "runs"
     directory.mkdir(parents=True, exist_ok=True)

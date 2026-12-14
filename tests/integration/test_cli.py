@@ -1,6 +1,8 @@
+import json
 import os
 import subprocess
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 
@@ -27,6 +29,9 @@ def test_process_replay_and_backtest(tmp_path: Path) -> None:
     assert repeat.returncode == 0, repeat.stderr
     output = next((tmp_path / "a" / "runs").glob("*.json"))
     assert output.read_bytes() == (tmp_path / "b" / "runs" / output.name).read_bytes()
+    data = json.loads(output.read_bytes())
+    assert data["dataset"] == out.name and data["seed"] == 42
+    assert sha256(output.read_bytes()).hexdigest() == output.stem
     assert output.stem in result.stdout and output.stem in repeat.stdout
 
 

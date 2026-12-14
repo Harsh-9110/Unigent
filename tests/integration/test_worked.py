@@ -181,3 +181,120 @@ def test_f_residual_paise_and_fractional_entitlement() -> None:
     trade(book, "3", "SELL", 2, 34)
     s = book.snapshot({})
     assert (s.realised, s.basis, s.equity) == (1, 0, 201)
+
+
+def test_balanced_postings_and_replay() -> None:
+    from src.portfolio.journal import totals
+
+    result = run(
+        tape([1000, 1000, 1100, 1200, 1200], 13),
+        Plan({0: {"A": 8}, 2: {"A": 4}}),
+        Config(cash=10000, participation_bps=5000, buy_fee=1, sell_fee=2),
+    )
+    assert totals(result.journal) == {
+        "cash": 6390,
+        "capital": -10000,
+        "inventory": 4000,
+        "realised": -400,
+        "fees": 10,
+        "sale_due": 0,
+    }
+    assert len({row.entry_id for row in result.journal}) == len(result.journal)
+    for row in result.journal:
+        assert sum(v for _, v in row.lines) == 0
+    first = result.journal[0]
+    with pytest.raises(ArithmeticError):
+        totals((replace(first, lines=(("cash", 10000),)),))
+    with pytest.raises(ArithmeticError):
+        totals((first, first))
+
+
+def test_competing_targets_and_late_publication() -> None:
+    m = tape([1000, 1000])
+    bars = tuple(x for b in m.bars for x in (replace(b, instrument_id="B"), b))
+    result = run(Market(bars, ()), Plan({0: {"B": 1, "A": 1}}), Config(cash=1100))
+    assert [(o.instrument_id, o.state) for o in result.orders] == [
+        ("A", State.FILLED),
+        ("B", State.REJECTED),
+    ]
+    assert len(result.fills) == 1 and result.fills[0].instrument_id == "A"
+    late = replace(m.bars[0], available_at=m.bars[1].close_at)
+    missed = run(Market((late, m.bars[1]), ()), Plan({0: {"A": 1}}), Config())
+    assert not missed.fills and missed.orders[0].reason == "MISSED_CUTOFF"
+
+
+def test_pending_replacement_terminal_signal_and_action_cancellation() -> None:
+    m = tape([1000] * 4)
+    result = run(m, Plan({0: {"A": 3}, 1: {"A": 2}, 2: {"A": 2}, 3: {"A": 4}}), Config(delay=1))
+    assert [(f.qty, f.step) for f in result.fills] == [(2, 3)]
+    assert result.orders[0].reason == "REPLACED"
+    assert result.orders[-1].state == State.ACK and result.orders[-1].remaining == 2
+    a = replace(action("SPLIT", 2), ex_date=m.bars[1].session)
+    split = run(Market(m.bars, (a,)), Plan({0: {"A": 1}}), Config())
+    assert not split.fills and split.orders[0].reason == "UNIT_CHANGE"
+
+
+def test_failed_post_is_atomic_and_sale_cash_is_locked() -> None:
+    book = Ledger(1000)
+    order = Order("b", "A", "BUY", 10, 100, 0, 1)
+    book.reserve(order, 0)
+    f = Fill("fb", "b", "A", "BUY", 10, 100, 0, 1)
+    for bad in (replace(f, qty=11), replace(f, step=2), replace(f, price=101), replace(f, fee=1)):
+        with pytest.raises(ValueError):
+            book.post(bad)
+        assert book.snapshot({}).cash == 1000 and book.snapshot({}).available == 0
+    book.post(f)
+    book.settle()
+    trade(book, "s", "SELL", 10, 100)
+    assert book.snapshot({}).sale_due == 1000
+    with pytest.raises(ValueError, match="CASH"):
+        book.reserve(replace(order, order_id="b2"), 0)
+    book.settle()
+    assert book.snapshot({}).available == 1000
+
+
+def test_views_are_read_only_and_session_complete() -> None:
+    from operator import setitem
+    from typing import Any
+
+    class Observer:
+        def on_close(self, view: View) -> dict[str, int]:
+            assert list(view.history) == ["A", "B"]
+            for h in view.history.values():
+                assert len(h) == view.step + 1
+            for mapping in (view.history, view.closes, view.positions):
+                readonly: Any = mapping
+                with pytest.raises(TypeError):
+                    setitem(readonly, "A", -100)
+            return {"B": 1, "A": 1}
+
+    bars = tuple(x for b in tape([100, 102, 104]).bars for x in (replace(b, instrument_id="B"), b))
+    result = run(Market(bars, ()), Observer(), Config())
+    assert result.curve[-1].positions == {"A": 1, "B": 1}
+    assert [e.seq for e in result.events] == list(range(1, len(result.events) + 1))
+    assert [(e.at, e.phase) for e in result.events] == sorted(
+        (e.at, e.phase) for e in result.events
+    )
+
+
+def test_engine_applies_actions_before_matching_and_marks() -> None:
+    m = tape([1000, 1000, 500, 250, 240])
+    actions = tuple(
+        replace(a, ex_date=b.session)
+        for a, b in zip(
+            (action("SPLIT", 2), action("BONUS", 1), action("DIVIDEND", cash=10)),
+            m.bars[2:],
+            strict=True,
+        )
+    )
+    result = run(Market(m.bars, actions), Plan({0: {"A": 3}}), Config(cash=5000))
+    assert [s.equity for s in result.curve] == [5000] * 5
+    assert result.curve[-1].dividend_due == 120
+    assert result.curve[-1].available == 2000
+
+
+def test_pending_order_without_required_data_fails_closed() -> None:
+    m = tape([1000, 1000])
+    bad = Market((m.bars[0], replace(m.bars[1], instrument_id="B")), ())
+    with pytest.raises(ValueError, match="missing session"):
+        run(bad, Plan({0: {"A": 1}}), Config())

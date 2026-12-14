@@ -6,6 +6,8 @@ from dataclasses import dataclass, replace
 from src.data.records import Action
 from src.execution.orders import Fill, Order, State
 
+from .journal import Journal
+
 
 @dataclass(frozen=True)
 class Balance:
@@ -44,6 +46,8 @@ class Ledger:
         if type(cash) is not int or cash <= 0:
             raise ValueError("invalid initial cash")
         self.initial = self.cash = cash
+        self.journal = Journal()
+        self.journal.post("opening", cash=cash, capital=-cash)
         self.sale_due = self.dividend_due = self.fees = self.realised = 0
         self.bought = self.sold = self.disposed = 0
         self._lots: dict[str, deque[Lot]] = defaultdict(deque)
@@ -86,6 +90,10 @@ class Ledger:
         del self._holds[order_id]
 
     def settle(self) -> None:
+        if self.sale_due:
+            self.journal.post(
+                f"settle:{len(self._fills)}", cash=self.sale_due, sale_due=-self.sale_due
+            )
         self.cash += self.sale_due
         self.sale_due = 0
         self._unsettled.clear()
@@ -129,6 +137,7 @@ class Ledger:
             self._unsettled[i] += f.qty
             self.cash -= amount
             self.bought += amount
+            self.journal.post("trade:" + f.fill_id, inventory=amount, cash=-amount)
         else:
             cost = self._consume(i, f.qty)
             self.disposed += cost
@@ -136,6 +145,11 @@ class Ledger:
             self.sold += amount
             self._shares[i] -= f.qty
             self.sale_due += amount
+            self.journal.post(
+                "trade:" + f.fill_id, sale_due=amount, inventory=-cost, realised=cost - amount
+            )
+        if f.fee:
+            self.journal.post("fee:" + f.fill_id, fees=f.fee, cash=-f.fee)
         self.cash -= f.fee
         self.fees += f.fee
         if f.qty == h.qty:
@@ -153,7 +167,10 @@ class Ledger:
             return
         i = a.instrument_id
         if a.kind == "DIVIDEND" and a.cash_paise > 0:
-            self.dividend_due += self.position(i) * a.cash_paise
+            income = self.position(i) * a.cash_paise
+            if income:
+                self.journal.post("income:" + a.action_id, dividend_due=income, dividend=-income)
+            self.dividend_due += income
         elif a.kind in {"BONUS", "SPLIT"} and min(a.numerator, a.denominator) > 0:
             if any(h.order.instrument_id == i for h in self._holds.values()) or self._unsettled.get(
                 i
@@ -185,6 +202,18 @@ class Ledger:
         for i, qty in self._shares.items():
             if self.free_shares(i) < 0 or qty != sum(lot.qty for lot in self._lots[i]):
                 raise ArithmeticError("inventory reconciliation failed")
+        accounts = {
+            "cash": self.cash,
+            "inventory": basis,
+            "capital": -self.initial,
+            "sale_due": self.sale_due,
+            "dividend_due": self.dividend_due,
+            "dividend": -self.dividend_due,
+            "fees": self.fees,
+            "realised": -self.realised,
+        }
+        if any(self.journal.accounts.get(k, 0) != v for k, v in accounts.items()):
+            raise ArithmeticError("journal reconciliation failed")
         return basis
 
     def snapshot(self, marks: dict[str, int]) -> Balance:

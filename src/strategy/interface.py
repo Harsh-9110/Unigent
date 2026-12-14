@@ -32,6 +32,8 @@ class BuyAndHold:
         if type(self.shares) is not int or self.shares < 1:
             raise ValueError("positive shares required")
 
+    lookback = 2
+
     def on_close(self, view: View) -> dict[str, int]:
         # Submit once per instrument. Do not rebalance a split back to its old units.
         return {i: self.shares for i, h in view.history.items() if len(h) == 1}
@@ -50,6 +52,10 @@ class MovingAverage:
             or self.shares <= 0
         ):
             raise ValueError("require 0 < fast < slow and positive shares")
+
+    @property
+    def lookback(self) -> int:
+        return self.slow
 
     def on_close(self, view: View) -> dict[str, int]:
         targets = {}
