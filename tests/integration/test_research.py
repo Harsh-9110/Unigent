@@ -26,6 +26,16 @@ def test_walk_forward_registry_and_single_use(tmp_path: Path) -> None:
     report = study(folder, tmp_path)
     assert report["locked"] and len(report["folds"]) == 4
     assert report["variants"] == 3
+    assert report["additional_delay"]["strategy"]["sessions"] == 28
+    assert report["additional_delay"]["benchmark"]["sessions"] == 28
+    assert report["timing_sensitive"] == (
+        report["additional_delay"]["excess_paise"] * report["comparison"]["1"]["excess_paise"] < 0
+    )
+    assert all(
+        (tmp_path / "runs" / (entry["strategy"] + ".json")).exists()
+        for fold in report["folds"]
+        for entry in fold["runs"].values()
+    )
     for fold in report["folds"]:
         assert fold["train_through"] < fold["start"] <= fold["end"] < report["test_start"]
         assert fold["choice"] in fold["training_scores"]

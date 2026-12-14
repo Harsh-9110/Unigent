@@ -1,7 +1,7 @@
 """Expanding training windows with flat-start, non-overlapping forward evaluations."""
 
 from contextlib import closing
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from hashlib import sha256
 from pathlib import Path
@@ -109,6 +109,7 @@ def study(
             "benchmark": "equal-budget buy-and-hold, 85% allocation",
             "risk_free_annual": "0",
             "annual_sessions": 252,
+            "stress_delay": cfg.delay + 1,
         }
         frozen = log.claim(plan, final)
         parent = record["attempt"]
@@ -125,6 +126,7 @@ def study(
             return max(scores, key=lambda k: scores[k]), scores
 
         groups: dict[int, tuple[list[Result], list[Result]]] = {n: ([], []) for n in SCALES}
+        delayed: tuple[list[Result], list[Result]] = ([], [])
         details = []
         for start, end in [(cut, len(days))] if final else folds:
             choice, scores = (frozen, {}) if frozen else select(start)
@@ -154,6 +156,25 @@ def study(
                     "strategy_paise": ma[-1].curve[-1].equity - cfg.cash,
                     "benchmark_paise": hold[-1].curve[-1].equity - cfg.cash,
                 }
+            for name, results in ((choice, delayed[0]), ("hold", delayed[1])):
+                results.append(
+                    execute(
+                        log,
+                        parent,
+                        store,
+                        data,
+                        Basket(name, sizes),
+                        replace(cfg, delay=cfg.delay + 1),
+                        rules,
+                        1,
+                        stage + "-extra-delay",
+                        warm,
+                    )
+                )
+            by_cost["delayed"] = {
+                "strategy": delayed[0][-1].digest,
+                "benchmark": delayed[1][-1].digest,
+            }
             details.append(
                 {
                     "train_through": days[start - 1].isoformat(),
@@ -165,6 +186,8 @@ def study(
                 }
             )
         winner, refit = (frozen, {}) if frozen else select(cut)
+        primary = comparison(groups)
+        stress = comparison({1: delayed})["1"]
         report: dict[str, Any] = {
             "stage": stage,
             "plan": plan,
@@ -174,7 +197,9 @@ def study(
             "variants": len(GRID),
             "frozen_choice": winner,
             "refit_scores": refit,
-            "comparison": comparison(groups),
+            "comparison": primary,
+            "additional_delay": stress,
+            "timing_sensitive": stress["excess_paise"] * primary["1"]["excess_paise"] < 0,
             "coverage": "Synthetic universe"
             if manifest["source"] == "synthetic"
             else "Historical membership and delistings unverified. Survivorship bias possible.",
@@ -201,6 +226,7 @@ def study(
                 s["execution_drag_paise"],
             )
             print(scale + "x", *(rupees(x) for x in figures))
+        print("Extra session at 1x | excess INR", rupees(stress["excess_paise"]))
         print(report["coverage"])
         print(path)
         return report
