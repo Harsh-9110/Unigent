@@ -18,7 +18,7 @@ setup:
 check:
 	$(RUN) ruff format --check .
 	$(RUN) ruff check .
-	$(RUN) mypy src tests
+	$(RUN) mypy src tests benchmarks
 	$(RUN) pytest -q
 	npm --prefix web run check
 
@@ -60,6 +60,13 @@ LOB_FLAGS = -std=c++20 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -Werror
 .PHONY: lob
 lob: artifacts/bin/lob
 
-artifacts/bin/lob: native/lob/main.cpp native/lob/book.hpp Makefile
+artifacts/bin/lob: native/lob/main.cpp native/lob/book.hpp native/lob/measure.hpp Makefile
 	mkdir -p artifacts/bin
 	$(CXX) $(LOB_FLAGS) $< -o $@
+
+.PHONY: bench-lob verify-lob
+LOB_COUNT ?= 100000
+LOB_SEEDS ?= 101 202 303 404 505
+bench-lob verify-lob:
+	$(MAKE) -B lob
+	$(RUN) python -m benchmarks.lob --count $(LOB_COUNT) --seeds $(LOB_SEEDS) --compiler "$(CXX)" --flags "$(LOB_FLAGS)" $(if $(filter verify-lob,$@),--verify-only,)

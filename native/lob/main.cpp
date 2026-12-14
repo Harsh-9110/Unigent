@@ -1,4 +1,5 @@
 #include "book.hpp"
+#include "measure.hpp"
 
 #include <charconv>
 #include <iostream>
@@ -53,7 +54,7 @@ int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     const std::string_view mode = argc > 1 ? argv[1] : "";
-    if (argc > 2 || (!mode.empty() && mode != "--audit")) return 2;
+    if (argc > 2 || (!mode.empty() && mode != "--audit" && mode != "--measure")) return 2;
     std::vector<lob::Command> commands;
     for (std::string line; std::getline(std::cin, line);) {
         lob::Command cmd{};
@@ -63,5 +64,6 @@ int main(int argc, char** argv) {
         }
         commands.push_back(cmd);
     }
-    replay(commands, mode == "--audit");
+    if (mode == "--measure") timing::measure(commands);
+    else replay(commands, mode == "--audit");
 }
