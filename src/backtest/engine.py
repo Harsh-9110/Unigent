@@ -3,13 +3,13 @@
 from collections import defaultdict, deque
 from dataclasses import asdict, is_dataclass, replace
 from datetime import UTC, date, datetime
-from decimal import ROUND_HALF_EVEN, localcontext
+from decimal import ROUND_HALF_EVEN, Context, localcontext
 from functools import partial
 from itertools import groupby
 from types import MappingProxyType
 
 from src.data.records import Action, Bar, Market
-from src.data.signals import signal_history
+from src.data.signals import decimal_price, exact_history
 from src.events.queue import Event, Phase, Queue
 from src.execution.charges import CostBook, Schedule
 from src.execution.exchange import Config, match, protection
@@ -168,14 +168,15 @@ class SessionEngine:
         if self.gateway.halt:
             return
         # Construct an immutable view from the already dispatched prefix only.
-        window = {
+        exact = {
             i: tuple(
-                signal_history(
+                exact_history(
                     Market(tuple(self.history[i]), tuple(self.actions[i])), i, self.at
                 ).values()
             )
             for i in self.bars
         }
+        window = {i: tuple(map(decimal_price, h)) for i, h in exact.items()}
         view = View(
             self.step,
             self.session,
@@ -184,10 +185,9 @@ class SessionEngine:
             MappingProxyType(marks),
             MappingProxyType(balance.positions.copy()),
             balance.available,
+            MappingProxyType(exact),
         )
-        with localcontext() as ctx:
-            ctx.prec = 38
-            ctx.rounding = ROUND_HALF_EVEN
+        with localcontext(Context(prec=38, rounding=ROUND_HALF_EVEN)):
             targets = dict(self.strategy.on_close(view))
         if not targets.keys() <= marks.keys():
             raise ValueError("strategy requested unavailable instrument")

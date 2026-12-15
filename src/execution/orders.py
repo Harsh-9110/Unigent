@@ -44,6 +44,8 @@ class Order:
     reason: str = ""
 
     def __post_init__(self) -> None:
+        if not isinstance(self.state, State):
+            raise ValueError("unknown order state")
         check_terms(self.order_id, self.instrument_id, self.side, self.qty, self.limit)
         if (
             type(self.submitted) is not int

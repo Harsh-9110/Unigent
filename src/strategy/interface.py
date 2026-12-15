@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from fractions import Fraction
 from typing import Protocol
 
 
@@ -16,6 +17,7 @@ class View:
     closes: Mapping[str, int]
     positions: Mapping[str, int]
     available_cash: int
+    exact_history: Mapping[str, tuple[Fraction, ...]] | None = None
 
 
 class Strategy(Protocol):
@@ -36,7 +38,7 @@ class BuyAndHold:
 
     def on_close(self, view: View) -> dict[str, int]:
         # Submit once per instrument. Do not rebalance a split back to its old units.
-        return {i: self.shares for i, h in view.history.items() if len(h) == 1}
+        return {i: self.shares for i, h in view.history.items() if view.step == 0 or len(h) == 1}
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,13 @@ class MovingAverage:
         targets = {}
         for i, h in view.history.items():
             if len(h) >= self.slow:
-                fast = sum(h[-self.fast :]) * self.slow
-                slow = sum(h[-self.slow :]) * self.fast
+                # Compare rational prices before rounding repeating split fractions.
+                prices = (
+                    view.exact_history[i]
+                    if view.exact_history is not None
+                    else tuple(Fraction(x) for x in h)
+                )
+                fast = sum(prices[-self.fast :]) * self.slow
+                slow = sum(prices[-self.slow :]) * self.fast
                 targets[i] = self.shares if fast > slow else 0
         return targets

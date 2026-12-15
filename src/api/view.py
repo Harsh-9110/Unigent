@@ -1,7 +1,7 @@
 """The browser receives exact paise as strings and ratios as decimal strings."""
 
 from dataclasses import asdict
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from typing import Any
 
 from src.backtest.metrics import measure, show
@@ -17,9 +17,14 @@ def project(r: Result) -> Data:
     peak = r.config.cash
     for day, b in zip(sessions, r.curve, strict=True):
         peak = max(peak, b.equity)
-        curve.append(
-            dict(day=day, equity=str(b.equity), drawdown=show((Decimal(b.equity) / peak - 1) * 100))
-        )
+        with localcontext(Context(prec=38, rounding=ROUND_HALF_EVEN)):
+            curve.append(
+                dict(
+                    day=day,
+                    equity=str(b.equity),
+                    drawdown=show((Decimal(b.equity) / peak - 1) * 100),
+                )
+            )
     metrics = dict(r.metrics or (measure([r]) if r.curve else {}))
     for key, value in metrics.items():
         if key.endswith("_paise"):

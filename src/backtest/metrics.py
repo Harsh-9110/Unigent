@@ -1,6 +1,6 @@
 """Daily total-account metrics. Decimal strings are used for ratios in JSON."""
 
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from typing import Any
 
 from src.backtest.result import Result
@@ -19,9 +19,7 @@ def statistics(
 ) -> dict[str, Any]:
     if not ends or any(type(n) is not int or n <= 0 for n in (start, annual, *ends)) or rf <= -1:
         raise ValueError("require positive equity, observations and annualisation")
-    with localcontext() as ctx:
-        ctx.prec = 38
-        ctx.rounding = ROUND_HALF_EVEN
+    with localcontext(Context(prec=38, rounding=ROUND_HALF_EVEN)):
         returns = []
         prev = peak = start
         dd = D(0)
@@ -92,9 +90,12 @@ def measure(runs: list[Result]) -> dict[str, Any]:
                 friction += abs(fill["price"] - reference) * fill["qty"]
     if charges and sum(charges.values()) != fees:
         raise ArithmeticError("charge components disagree with ledger")
+    with localcontext(Context(prec=38, rounding=ROUND_HALF_EVEN)):
+        turnover = show(D(gross) * len(path) * 100 / sum(path))
     return {
         **statistics(start, path),
-        "turnover_pct": show(D(gross) * len(path) * 100 / sum(path)),
+        "turnover_pct": turnover,
+        "halts": sum(e.kind == "HALT" for r in runs for e in r.events),
         "trades": trades,
         "fills": fills,
         "partial_orders": partials,

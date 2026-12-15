@@ -29,6 +29,7 @@ class Gateway:
         self.halt = ""
         self.connected = True
         self.fresh = self.breach = False
+        self.observed_at: datetime | None = None
         self.seen: set[str] = set()
         self.attempts: deque[datetime] = deque()
 
@@ -40,10 +41,13 @@ class Gateway:
         self.fresh = (
             self.connected
             and all(t.utcoffset() is not None for t in (close, publication, received))
+            and (self.observed_at is None or received >= self.observed_at)
             and 0 <= (publication - close).total_seconds() <= self.limits.max_publication_seconds
             and 0 <= (received - publication).total_seconds() <= self.limits.max_lag_seconds
         )
-        if not self.fresh:
+        if self.fresh:
+            self.observed_at = received
+        else:
             self.stop("STALE")
 
     def mark(self, previous: int, equity: int) -> bool:
@@ -66,6 +70,8 @@ class Gateway:
         self.seen.add(order.order_id)
         if self.halt or not self.connected or not self.fresh or at.utcoffset() is None:
             return self.halt or "STALE"
+        if self.observed_at is None or at < self.observed_at:
+            return "CLOCK"
         if self.attempts and at < self.attempts[-1]:
             return "CLOCK"
         while self.attempts and self.attempts[0] <= at - timedelta(seconds=1):

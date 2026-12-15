@@ -82,6 +82,10 @@ def execute(
             multiple=multiple,
             warmup=warm,
         )
+        if stage != "full" and any(
+            e.kind == "HALT" and e.data.get("reason") == "STALE" for e in result.events
+        ):
+            raise DataError("stale market data invalidates research")
         result = replace(result, seed=log.meta["seed"], source=log.meta["source"])
         result = replace(result, metrics=measure([result]))
         dest = persist(store / "runs", result.encode())

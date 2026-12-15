@@ -91,6 +91,9 @@ def day(value: str) -> date:
 
 
 def instant(value: str) -> datetime:
+    # fromisoformat silently drops fractional digits past microseconds.
+    if any(tail.strip("0") for tail in re.findall(r"[.,][0-9]{6}([0-9]+)", value)):
+        raise DataError("timestamp precision exceeds microseconds")
     try:
         stamp = datetime.fromisoformat(value)
         if stamp.tzinfo is None:

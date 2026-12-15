@@ -65,9 +65,9 @@ class Account:
         e.queue = Queue()
         if key:
             self.commands[key] = (kind, requested)
-        if self.cursor < len(self.feed) and at > self.feed[self.cursor].at + timedelta(
-            seconds=g.limits.max_lag_seconds
-        ):
+        # Once the last frame is delivered there is no next-session deadline.
+        deadline_frame = self.feed[min(self.cursor, len(self.feed) - 1)]
+        if at > deadline_frame.at + timedelta(seconds=g.limits.max_lag_seconds):
             g.fresh = False
             g.stop("STALE")
         accepted = True

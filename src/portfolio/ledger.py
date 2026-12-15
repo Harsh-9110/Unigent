@@ -183,6 +183,10 @@ class Ledger:
         return True
 
     def apply(self, a: Action) -> None:
+        if any(
+            type(v) is not int for v in (a.numerator, a.denominator, a.cash_paise, a.previous_close)
+        ):
+            raise ValueError("integer corporate action terms required")
         if a.action_id in self._actions:
             if self._actions[a.action_id] != a:
                 raise ValueError("conflicting action ID")
