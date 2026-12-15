@@ -71,3 +71,7 @@ The public page works like a printed account statement with interactive charts. 
 Reproduced 15 failures in the initial regression set. Added lock migration, rollback, lost-response, replay, exact arithmetic, stale-data and five-stock ingestion checks. All 20 original independent audit probes passed after repairs. Local `make check` passed 197 tests with a Starlette test-client deprecation warning. The five-name fixture uses 355 fictional bars. It verifies the research registry contains a frozen validation selection and no full exposure or final claim. The default synthetic cost comparison still matches [validation.md](validation.md).
 
 Use [the Windows instructions](nse_windows.md) with permitted local exports. No real five-stock run, live market feed, broker orders or production deployment are part of this change.
+
+## Phase 8A · browser terminal and daily market data
+
+The [online launcher](online.md) replays a synthetic paper account and runs an independent locked study. The seed-42 replay reconciled 19 fills across 71 sessions and closed at ₹99,767.88 on ₹1,00,000 starting capital. Local `make check` passed 219 tests with one test-client deprecation warning. The 22 new tests include repeat runs, credential and endpoint restrictions, incomplete responses and a fictional five-stock request through locked validation. No live broker token was used. Real account connectivity, cloud data rights, price adjustments and forward paper performance remain unverified.

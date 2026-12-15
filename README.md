@@ -1,5 +1,7 @@
 # Unigent · SIMULATED
 
+**[Open in GitHub Codespaces](https://codespaces.new/Harsh-9110/Unigent/tree/phase-8a-online)** · Run `bash online.sh` in the browser terminal to start with virtual capital and fictional prices. [Online guide and privacy limits](docs/online.md)
+
 [Open the read-only demo](https://demo.unigent.me) · [Three-minute walkthrough](docs/demo_script.md) · [Release checks](docs/release.md)
 **Windows private research** · [Run the five-stock study](docs/nse_windows.md) using your own permitted CSVs or ZIPs. Start with validation and leave the final period locked.
 

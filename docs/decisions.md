@@ -66,3 +66,7 @@ Review both historical contents and paths. A checksum-shaped scanner hit is exem
 - A stale observation invalidates model selection. Enforce virtual clock ordering, expire the final replay frame and count halts in metrics. Allow buy-and-hold to enter at the first evaluation close even with warm-up prices.
 - Use one SQLite transaction for a dashboard paper command and its retry receipt. Publish the snapshot after commit. Pin the account to the normalized market and verify its environment separately. A legacy account requires explicit reconciliation.
 - Start private Windows research with manual exports and an explicit review of actions. Empty calendar slots require user evidence. Permit no automatic conversion from session close to publication time. The wrapper cannot request the final test.
+
+## Phase 8A · browser workspace
+
+Use a user-controlled browser terminal with no forwarded port. Keep synthetic practice separate from the private data store. Default to credential-free replay. Restrict network access in the adapter to two fixed INDstocks read endpoints, disallow redirects and require hidden input. Never load credentials from arguments, environment files or CI. Require explicit confirmation before cloud access. Keep publication times independent of broker candle timestamps. Match dated symbols against ISINs and a complete, independently supplied calendar. Preserve the existing validation-first protocol. No order placement or changes to the public demo.
