@@ -28,3 +28,4 @@ dist/
 /web/dist-demo/
 /web/playwright-report/
 /web/test-results/
+.venv-bootstrap/

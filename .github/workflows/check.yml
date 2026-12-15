@@ -37,6 +37,8 @@ jobs:
       - run: make setup
       - run: make audit-history
       - run: make check
+      - name: Exercise the browser terminal launcher with fictional prices only
+        run: bash online.sh
       - name: Check native execution with address, leak and undefined behaviour sanitizers
         env:
           ASAN_OPTIONS: detect_leaks=1
