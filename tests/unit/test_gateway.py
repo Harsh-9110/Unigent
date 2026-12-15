@@ -45,3 +45,16 @@ def test_pending_buys_consume_position_capacity() -> None:
     assert g.review(Order("1", "A", "BUY", 4, 100, 0, 1), b, Config(), T, None) is None
     assert g.review(Order("2", "A", "BUY", 2, 100, 0, 1), b, Config(), T, None) == "MAX_POSITION"
     assert b.available == 4600
+
+
+def test_order_deadline_is_measured_from_publication() -> None:
+    g = Gateway(Limits(max_lag_seconds=5))
+    book = Ledger(1000)
+    g.observe(T, T, T + timedelta(seconds=4))
+    first = Order("1", "A", "BUY", 1, 100, 0, 1)
+    late = Order("2", "A", "BUY", 1, 100, 0, 1)
+    deadline = T + timedelta(seconds=5)
+    assert g.review(first, book, Config(), deadline, None) is None
+    assert g.review(late, book, Config(), deadline + timedelta(microseconds=1), None) == "STALE"
+    assert book.available == 900
+    assert not g.fresh and g.halt == "STALE"

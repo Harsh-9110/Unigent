@@ -68,6 +68,6 @@ The public page works like a printed account statement with interactive charts. 
 
 ## Phase 7.1 · audit repairs and private five-stock workflow
 
-Reproduced 15 failures in the initial regression set. Added lock migration, rollback, lost-response, replay, exact arithmetic, stale-data and five-stock ingestion checks. All 20 original independent audit probes passed after repairs. Local `make check` passed 196 tests with a Starlette test-client deprecation warning. The five-name fixture uses 355 fictional bars. It verifies the research registry contains a frozen validation selection and no full exposure or final claim. The default synthetic cost comparison still matches [validation.md](validation.md).
+Reproduced 15 failures in the initial regression set. Added lock migration, rollback, lost-response, replay, exact arithmetic, stale-data and five-stock ingestion checks. All 20 original independent audit probes passed after repairs. Local `make check` passed 197 tests with a Starlette test-client deprecation warning. The five-name fixture uses 355 fictional bars. It verifies the research registry contains a frozen validation selection and no full exposure or final claim. The default synthetic cost comparison still matches [validation.md](validation.md).
 
 Use [the Windows instructions](nse_windows.md) with permitted local exports. No real five-stock run, live market feed, broker orders or production deployment are part of this change.

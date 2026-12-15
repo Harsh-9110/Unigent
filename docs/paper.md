@@ -23,7 +23,7 @@ A seed-42 run of the default moving-average fixture produced these results local
 | Session 71 after reopening | 19 | 1 | ₹99,767.88 | ₹170.52 |
 | Session 71 uninterrupted | 19 | 1 | ₹99,767.88 | ₹170.52 |
 
-Both final traces hashed to `b5996ddf36cdb6eafb0dee3c0faf0ccda6c5e119c791dfd7d1ceedd46576439a`. The pending order stays reserved because there is no next bar. The fictional prices only exercise the software.
+On the Phase 7.1 checkout both final traces hashed to `89c9012478165f182cbd6135c4d10ed287f336c4e99c36a5148c5f88fb79fcd2`. The pending order stays reserved because there is no next bar. The fictional prices only exercise the software.
 
 ## Operator drills
 
@@ -83,4 +83,4 @@ Use one writer per account. Only the two built-in stateless fixtures support res
 
 Run `uv run --locked pytest -q tests/unit/test_gateway.py tests/integration/test_paper.py`. The hard-exit test kills a separate Python process after the fill insert and before the postings. The next process checks the original cursor, retries the session and verifies the final trace against a clean simulation. CI also exercises a PostgreSQL restart. The hard-exit test uses SQLite.
 
-After the final replay frame, a virtual tick later than that frame's publication plus the configured lag allowance makes the feed stale and cancels working orders. A reset cannot make a stale feed fresh. A retained kill reason may still be visible. Order reviews also reject times before the accepted observation.
+After the final replay frame, a virtual tick later than that frame's publication plus the configured lag allowance makes the feed stale and cancels working orders. A reset cannot make a stale feed fresh. A retained kill reason may still be visible. Order reviews reject times before receipt and times beyond publication plus the lag allowance. Receipt delays consume that allowance.

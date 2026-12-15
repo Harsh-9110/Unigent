@@ -29,6 +29,7 @@ class Gateway:
         self.halt = ""
         self.connected = True
         self.fresh = self.breach = False
+        self.published_at: datetime | None = None
         self.observed_at: datetime | None = None
         self.seen: set[str] = set()
         self.attempts: deque[datetime] = deque()
@@ -46,6 +47,7 @@ class Gateway:
             and 0 <= (received - publication).total_seconds() <= self.limits.max_lag_seconds
         )
         if self.fresh:
+            self.published_at = publication
             self.observed_at = received
         else:
             self.stop("STALE")
@@ -72,6 +74,12 @@ class Gateway:
             return self.halt or "STALE"
         if self.observed_at is None or at < self.observed_at:
             return "CLOCK"
+        if self.published_at is None or at - self.published_at > timedelta(
+            seconds=self.limits.max_lag_seconds
+        ):
+            self.fresh = False
+            self.stop("STALE")
+            return "STALE"
         if self.attempts and at < self.attempts[-1]:
             return "CLOCK"
         while self.attempts and self.attempts[0] <= at - timedelta(seconds=1):
