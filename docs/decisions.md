@@ -58,3 +58,11 @@ The existing CLI and dashboard pin Python source digests. Adding a module can in
 Ship one HTML file from a clean synthetic run. Keep the private dashboard, session API, replay engine and journals off the host. Select the static preview before importing private modules. Refuse invalid mode settings and reject an unmarked page. Explicitly include the bundled software and font notices. This sacrifices public reconfiguration in exchange for an offline, reproducible report.
 
 Review both historical contents and paths. A checksum-shaped scanner hit is exempt only in the reviewed fields of the specific lockfile and benchmark report. Human review remains necessary for data provenance.
+
+## Research integrity and Windows intake
+
+- Keep file hashes for provenance and use a second hash of ordered, normalized bars and actions for local access decisions. Index older exposed and locked entries without rewriting them. Stop on missing or unverifiable history. Keep the original checkout for pinned experiments and accounts.
+- Keep exact fractions through the moving-average comparison. A rounded one-third must never turn equal averages into a trade. Preserve decimal views for existing strategies. Reject sub-microsecond information loss, unknown order states and noninteger action terms before mutating the ledger.
+- A stale observation invalidates model selection. Enforce virtual clock ordering, expire the final replay frame and count halts in metrics. Allow buy-and-hold to enter at the first evaluation close even with warm-up prices.
+- Use one SQLite transaction for a dashboard paper command and its retry receipt. Publish the snapshot after commit. Pin the account to the normalized market and verify its environment separately. A legacy account requires explicit reconciliation.
+- Start private Windows research with manual exports and an explicit review of actions. Empty calendar slots require user evidence. Permit no automatic conversion from session close to publication time. The wrapper cannot request the final test.

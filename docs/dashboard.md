@@ -62,3 +62,7 @@ make e2e
 ```
 
 The browser suite uses temporary synthetic stores, two loopback ports and production builds. It checks engine values after form submission, comparison, risk and empty positions, cross-tab cancellation and refresh, a narrow layout and the static page with networking disabled. Use CHROMIUM_PATH to select an existing Chromium executable.
+
+## Recovery after an upgrade
+
+The simulated dashboard account is keyed by normalized market observations. Each accepted step or control and its retry receipt commit together. After a dropped reply, repeat the same request with its original key and sequence to recover its response. Refresh for the latest account state. Earlier dashboard accounts named `dashboard-<dataset>.paper.sqlite3` require the original checkout for reconciliation. The new application refuses to silently replace one on the same market. Back up the full store before upgrading.

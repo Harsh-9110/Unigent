@@ -82,3 +82,5 @@ Startup checks the chain from genesis, restores the published windows, settlemen
 Use one writer per account. Only the two built-in stateless fixtures support restart. Recovery scans the complete history and is intended for small daily datasets. Reconciliation compares local records only. There is no external custody statement, live feed, background watchdog or intraday stop.
 
 Run `uv run --locked pytest -q tests/unit/test_gateway.py tests/integration/test_paper.py`. The hard-exit test kills a separate Python process after the fill insert and before the postings. The next process checks the original cursor, retries the session and verifies the final trace against a clean simulation. CI also exercises a PostgreSQL restart. The hard-exit test uses SQLite.
+
+After the final replay frame, a virtual tick later than that frame's publication plus the configured lag allowance makes the feed stale and cancels working orders. A reset cannot make a stale feed fresh. A retained kill reason may still be visible. Order reviews also reject times before the accepted observation.
