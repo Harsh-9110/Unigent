@@ -53,6 +53,7 @@ def test_consumed_holdout_cannot_be_retested_after_resaving_csv(tmp_path: Path) 
         study(first, tmp_path)
     with pytest.raises(ValueError, match="consumed"):
         study(other, tmp_path)
+    with pytest.raises(ValueError, match="consumed"):
         study(other, tmp_path, final=True)
 
 
@@ -195,3 +196,49 @@ def test_demo_wealth_independent_reconstruction() -> None:
             assert type(wealth) is int and wealth == int(point["equity"])
         assert fees == int(report["metrics"]["fees_paise"])
         assert wealth - int(report["initial"]) == int(report["metrics"]["net_paise"])
+
+
+def test_receipt_failure_rolls_back_step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lab = Lab(tmp_path, None, 42)
+    desk = Desk(lab)
+
+    def fail(*args: object) -> None:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("src.api.paper.store_receipt", fail)
+        with pytest.raises(OSError, match="disk full"):
+            desk.apply("first", "step", 0)
+    assert desk.state["cursor"] == Desk(lab).state["cursor"] == 0
+    assert desk.apply("first", "step", 0)["cursor"] == 1
+
+
+def test_legacy_lock_survives_normalization(tmp_path: Path) -> None:
+    import sqlite3
+    from contextlib import closing
+    from hashlib import sha256
+
+    from src.backtest.result import encode
+
+    first, other = equivalent_bundles(tmp_path)
+    raw_key = sha256(encode(verify(first)["raw_sha256"])).hexdigest()
+    with closing(sqlite3.connect(tmp_path / "experiments.sqlite3")) as db, db:
+        db.execute(
+            "CREATE TABLE events(id INTEGER PRIMARY KEY,vintage TEXT,kind TEXT,payload TEXT)"
+        )
+        db.execute(
+            "INSERT INTO events VALUES(1,?,'locked',?)",
+            (raw_key, encode({"dataset": first.name}).decode()),
+        )
+    with pytest.raises(ValueError, match="locked"):
+        simulate(other, tmp_path, "hold", DEFAULT_CONFIG)
+
+
+def test_legacy_account_never_silently_replaced(tmp_path: Path) -> None:
+    from src.paper.store import IntegrityError
+
+    lab = Lab(tmp_path, None, 42)
+    legacy = tmp_path / f"dashboard-{lab.folder.name}.paper.sqlite3"
+    legacy.touch()
+    with pytest.raises(IntegrityError, match="legacy"):
+        Desk(lab)

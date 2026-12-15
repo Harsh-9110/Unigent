@@ -71,6 +71,13 @@ def write_tables(folder: Path, market: Market) -> None:
         table.write_parquet(folder / name, compression="zstd", row_group_size=65536)
 
 
+def inputs(folder: Path, manifest: dict[str, Any]) -> Market:
+    raw = read_inputs(folder / "raw")
+    if {k: sha256(v).hexdigest() for k, v in raw.items()} != manifest["raw_sha256"]:
+        raise DataError("input changed during verification")
+    return load(raw, manifest["policy"]["max_jump_bps"])
+
+
 def verify(folder: Path) -> dict[str, Any]:
     try:
         data = (folder / "manifest.json").read_bytes()

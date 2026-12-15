@@ -138,13 +138,16 @@ class Store:
             yield c
 
     @contextmanager
-    def exclusive(self) -> Iterator[None]:
+    def exclusive(self) -> Iterator[Connection]:
+        if self._locked is not None:
+            yield self._locked
+            return
         # read() takes the PostgreSQL head row FOR UPDATE. Keep that lock
         # through the subsequent control commit on this same connection.
         with self._connection() as c:
             self._locked = c
             try:
-                yield
+                yield c
             finally:
                 self._locked = None
 

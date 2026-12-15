@@ -43,6 +43,7 @@ class Lab:
         self.manifest = verify(self.folder)
         with closing(Registry(store, self.folder, self.manifest)) as log:
             log.expose()
+            self.market_id = log.vintage
             self.code = log.meta["code_sha256"]
         self.market = inputs(self.folder, self.manifest)
         self.config = settings(DEFAULT_CONFIG)

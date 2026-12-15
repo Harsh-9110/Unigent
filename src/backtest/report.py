@@ -6,10 +6,9 @@ from dataclasses import asdict, fields, replace
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any
 
-from src.data.bundle import read_inputs, verify
-from src.data.market import load
+from src.data.bundle import inputs as inputs
+from src.data.bundle import verify
 from src.data.records import DataError, Market
 from src.execution.charges import Schedule
 from src.execution.exchange import Config
@@ -28,13 +27,6 @@ def settings(config: Path) -> Config:
     if set(values) != {f.name for f in fields(Config)} - {"buy_fee", "sell_fee"}:
         raise DataError("simulation config requires the exact fields in configs/simulation.toml")
     return Config(**values)
-
-
-def inputs(folder: Path, manifest: dict[str, Any]) -> Market:
-    raw = read_inputs(folder / "raw")
-    if {k: sha256(v).hexdigest() for k, v in raw.items()} != manifest["raw_sha256"]:
-        raise DataError("input changed during verification")
-    return load(raw, manifest["policy"]["max_jump_bps"])
 
 
 def persist(directory: Path, payload: bytes) -> Path:

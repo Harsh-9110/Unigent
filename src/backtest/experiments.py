@@ -5,11 +5,14 @@ import sqlite3
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 from src.backtest.result import encode
+from src.data.bundle import inputs, verify
+from src.data.records import DataError, Market
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,21 +29,36 @@ def provenance() -> dict[str, str]:
     return {"commit": commit, "code_sha256": sha256(encode(code)).hexdigest()}
 
 
+def market_key(market: Market) -> str:
+    """Hash ordered, validated observations independently of file encoding."""
+    h = sha256(b"unigent-market-v1")
+    for group in (market.bars, market.actions):
+        for row in group:
+            h.update(encode(asdict(row)))
+    return h.hexdigest()
+
+
 class Registry:
     def __init__(self, store: Path, folder: Path, manifest: dict[str, Any]) -> None:
         store.mkdir(parents=True, exist_ok=True)
+        self.vintage = market_key(inputs(folder, manifest))
         self.db = sqlite3.connect(store / "experiments.sqlite3", timeout=30)
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS events(
             id INTEGER PRIMARY KEY, vintage TEXT NOT NULL,
             kind TEXT NOT NULL, payload TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS identities(vintage TEXT PRIMARY KEY,market TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS by_market ON events(vintage,kind,id);
         CREATE TRIGGER IF NOT EXISTS no_update BEFORE UPDATE ON events
           BEGIN SELECT RAISE(ABORT,'append only'); END;
         CREATE TRIGGER IF NOT EXISTS no_delete BEFORE DELETE ON events
           BEGIN SELECT RAISE(ABORT,'append only'); END;
         """)
-        self.vintage = sha256(encode(manifest["raw_sha256"])).hexdigest()
+        try:
+            self._index_history(store)
+        except BaseException:
+            self.db.close()
+            raise
         self.meta = {
             **provenance(),
             "dataset": folder.name,
@@ -48,12 +66,40 @@ class Registry:
             "source": manifest["source"],
         }
 
+    def _index_history(self, store: Path) -> None:
+        # Preserve append-only history. Older keys referred to exact CSV bytes.
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            legacy = self.db.execute("""
+                SELECT e.vintage, e.payload FROM events e
+                LEFT JOIN identities i ON e.vintage=i.vintage
+                WHERE i.vintage IS NULL AND e.kind IN ('exposed','locked')
+            """).fetchall()
+            for key, payload in legacy:
+                name = json.loads(payload)["dataset"]
+                if (
+                    not isinstance(name, str)
+                    or len(name) != 64
+                    or any(c not in "0123456789abcdef" for c in name)
+                ):
+                    raise DataError("invalid legacy dataset reference")
+                folder = store / name
+                manifest = verify(folder)
+                if key != sha256(encode(manifest["raw_sha256"])).hexdigest():
+                    raise DataError("legacy dataset identity mismatch")
+                identity = market_key(inputs(folder, manifest))
+                self.db.execute("INSERT OR IGNORE INTO identities VALUES(?,?)", (key, identity))
+            self.db.execute(
+                "INSERT OR IGNORE INTO identities VALUES(?,?)", (self.vintage, self.vintage)
+            )
+
     def close(self) -> None:
         self.db.close()
 
     def last(self, kind: str) -> dict[str, Any] | None:
         row = self.db.execute(
-            "SELECT payload FROM events WHERE vintage=? AND kind=? ORDER BY id DESC LIMIT 1",
+            "SELECT payload FROM events WHERE vintage IN "
+            "(SELECT vintage FROM identities WHERE market=?) AND kind=? ORDER BY id DESC LIMIT 1",
             (self.vintage, kind),
         ).fetchone()
         return None if row is None else dict(json.loads(row[0]))
