@@ -1,19 +1,21 @@
 """No network or broker account. Exercise the private browser path with fictional prices."""
 
 import csv
+import http.client
 import io
 import json
 import sqlite3
+import sys
 from contextlib import closing
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import pytest
-from src.online import cli
-from src.online import indstocks as feed
 
 from src.data.records import IST, DataError
 from src.data.synthetic import generate
+from src.online import cli
+from src.online import indstocks as feed
 
 DAY = date(2025, 1, 2)
 CODE = "NSE_3045"
@@ -100,10 +102,11 @@ def test_one_get_and_sanitized_failures(monkeypatch: pytest.MonkeyPatch) -> None
         def close(self) -> None:
             pass
 
-    monkeypatch.setattr(feed.http.client, "HTTPSConnection", Conn)
+    monkeypatch.setattr(http.client, "HTTPSConnection", Conn)
     path = feed.daily_path([CODE], DAY, DAY)
     assert feed.fetch(path, marker) == body(candle(DAY))
-    for status in (301, 307, 401, 429, 500, -1):
+    for response_status in (301, 307, 401, 429, 500, -1):
+        status = response_status
         with pytest.raises(DataError) as exc:
             feed.fetch(path, marker)
         assert marker not in str(exc.value)
@@ -115,7 +118,7 @@ def test_one_get_and_sanitized_failures(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_demo_or_unattended_never_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "getpass", lambda *a: pytest.fail("secret prompt"))
-    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: False)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
     with pytest.raises(DataError, match="terminal"):
         cli.secret()
     monkeypatch.setenv("DEMO_MODE", "1")
@@ -181,3 +184,48 @@ def test_five_from_indstocks_to_locked_research(
     for p in tmp_path.rglob("*"):
         if p.is_file():
             assert b"mock-secret" not in p.read_bytes()
+
+
+def test_practice_in_browser_is_offline_and_replayable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setattr(feed, "fetch", lambda *a: pytest.fail("network"))
+    monkeypatch.setattr(cli, "secret", lambda: pytest.fail("authentication"))
+    assert cli.main([]) == 0
+    first = capsys.readouterr().out
+    assert "SIMULATED" in first and "71/71 sessions" in first and "final test locked" in first
+    assert cli.main(["practice"]) == 0
+    assert first == capsys.readouterr().out
+
+
+def test_master_rejects_duplicate_or_incorrect_identity() -> None:
+    head = b"EXCH,SECURITY_ID,TRADING_SYMBOL,SERIES,ISIN\n"
+    valid = b"NSE,777,LAB-EQ,EQ,INE000000001\n"
+    ids = {"INE000000001": "LAB"}
+    assert feed.resolve(head + valid, ids) == {"INE000000001": "NSE_777"}
+    for row in [
+        valid + valid,
+        valid.replace(b"NSE", b"BSE"),
+        valid.replace(b"LAB", b"ALT"),
+        valid.replace(b"777", b"abc"),
+    ]:
+        with pytest.raises(DataError):
+            feed.resolve(head + row, ids)
+
+
+def test_hidden_input_refuses_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    import warnings
+    from getpass import GetPassWarning
+
+    monkeypatch.delenv("CI", raising=False)
+    for stream in (sys.stdin, sys.stderr):
+        monkeypatch.setattr(stream, "isatty", lambda: True)
+
+    def fallback(label: str) -> str:
+        warnings.warn("unsafe", GetPassWarning, stacklevel=2)
+        pytest.fail("password prompt fell back to echo")
+
+    monkeypatch.setattr(cli, "getpass", fallback)
+    with pytest.raises(DataError, match="cannot hide"):
+        cli.secret()
