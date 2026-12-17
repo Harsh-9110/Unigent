@@ -41,3 +41,17 @@ def test_breakout_pullback_and_exit() -> None:
     pullback = Active("pullback", v.available_cash).on_close(v)
     assert pullback == {"A": 0, "B": 312, "C": 0}
     assert Active("trend", 1).on_close(view({"A": [99, 100]})) == {"A": 0}
+
+
+def test_ridge_uses_executable_labels_only() -> None:
+    from src.strategy.ridge import examples, predict
+
+    # +50% on entry day is unavailable to the trade, next five bars gain 2%.
+    h = (100,) * 16 + (150,) * 5 + (153,)
+    assert [y for x, y in examples(h)] == [200]
+    assert list(examples(h[:-1])) == []
+    data = {"rise": tuple(range(300, 380)), "fall": tuple(range(380, 300, -1))}
+    scores = predict(data)
+    assert scores["rise"] > 0 > scores["fall"]
+    assert scores == predict(dict(reversed(list(data.items()))))
+    assert predict({"a": h}) == {"a": 0}

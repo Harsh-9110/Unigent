@@ -5,8 +5,9 @@ from fractions import Fraction
 from typing import ClassVar
 
 from .interface import View
+from .ridge import predict
 
-RULES = ("trend", "breakout", "pullback")
+RULES = ("trend", "breakout", "pullback", "ridge")
 
 
 def bps(last: int, first: int) -> int:
@@ -54,6 +55,10 @@ class Active:
         }
         if any(min(h) <= 0 for h in histories.values()):
             raise ValueError("adjusted price below signal precision")
-        scores = {i: signal(self.rule, h) for i, h in histories.items()}
+        scores = (
+            predict(histories)
+            if self.rule == "ridge"
+            else {i: signal(self.rule, h) for i, h in histories.items()}
+        )
         weights = ranked(scores)
         return {i: self.cash * weights[i] // (100 * price) for i, price in view.closes.items()}
