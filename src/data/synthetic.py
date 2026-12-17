@@ -55,3 +55,27 @@ def generate(seed: int, days: int = 100) -> Inputs:
             out["bars.csv"].append(f"{d},{symbol},EQ,{prices},{volume}")
             levels[j] = c
     return {name: ("\n".join(lines) + "\n").encode() for name, lines in out.items()}
+
+
+def basket_market(seed: int, days: int) -> Inputs:
+    """Five fictional paths with a common shock, independent noise and rotating drift."""
+    calendar = generate(seed, days)["calendar.csv"]
+    rng = Random(seed)
+    names = ("ASH", "BIRCH", "CEDAR", "ELM", "OAK")
+    out = {name: [header] for name, header in HEADERS.items()}
+    levels = [10000, 20000, 35000, 45000, 60000]
+    last = date(2025, 1, 1) + timedelta(days=days - 1)
+    for name in names:
+        out["instruments.csv"].append(f"LAB{name},{name},EQ,2025-01-01,{last}")
+    for idx, line in enumerate(calendar.decode().splitlines()[1:]):
+        out["calendar.csv"].append(line)
+        if "CLOSED" in line:
+            continue
+        common = rng.randint(-100, 100)
+        for j, name in enumerate(names):
+            o = levels[j]
+            move = common + rng.randint(-200, 200) + ((idx // 55 + j) % 5 - 2) * 9
+            c = levels[j] = o + o * move // 10_000
+            prices = ",".join(map(money, (o, max(o, c) + 20, min(o, c) - 20, c)))
+            out["bars.csv"].append(f"{line[:10]},{name},EQ,{prices},{rng.randint(12000, 80000)}")
+    return {k: ("\n".join(v) + "\n").encode() for k, v in out.items()}

@@ -13,7 +13,7 @@ import polars as pl
 
 from .market import load
 from .records import HEADERS, DataError, Inputs, Market
-from .synthetic import generate
+from .synthetic import basket_market, generate
 
 CONFIG = Path(__file__).resolve().parents[2] / "configs/validation.toml"
 OUTPUTS = ("bars.parquet", "actions.parquet")
@@ -105,8 +105,11 @@ def ingest(
     seed: int = 42,
     config: Path = CONFIG,
     days: int = 100,
+    basket: bool = False,
 ) -> Path:
-    files = read_inputs(source) if source else generate(seed, days)
+    if basket and source:
+        raise DataError("synthetic basket requires no source")
+    files = read_inputs(source) if source else (basket_market if basket else generate)(seed, days)
     cfg = config.read_bytes()
     policy = tomllib.loads(cfg.decode())
     if set(policy) != {"max_jump_bps"}:

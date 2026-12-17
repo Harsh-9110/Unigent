@@ -11,7 +11,8 @@ from getpass import GetPassWarning, getpass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from src.backtest.experiments import Registry
+from src.backtest.experiments import Registry, provenance
+from src.backtest.lab import compare
 from src.backtest.report import DEFAULT_CONFIG, settings
 from src.backtest.study import rupees, study, windows
 from src.data import five
@@ -50,13 +51,15 @@ def probe(today: date) -> None:
     )
 
 
-def research(today: date) -> None:
+def research(today: date, *, advanced: bool = False) -> None:
     source = ROOT / "private/indstocks"
     meta = {name: (source / name).read_bytes() for name in HEADERS if name != "bars.csv"}
     calendar = sessions(meta)
     mapping = universe(meta, calendar)
     first, last = min(calendar), max(calendar)
     windows(len(calendar))
+    if advanced and len(calendar) < 120:
+        raise DataError("lab needs at least 120 sessions")
     if last >= today or (last - first).days >= 365:
         raise DataError("use 63 or more completed sessions in at most 365 calendar days")
     rules = Schedule.read()
@@ -89,11 +92,19 @@ def research(today: date) -> None:
             w.writerow(five.BARS)
             for (d, symbol), isin in sorted(mapping.items()):
                 w.writerow([d, symbol, "EQ", *histories[ids[isin]][d]])
-        five.research(stage, ROOT / "artifacts/datasets")
+        store = ROOT / "artifacts/datasets"
+        if advanced:
+            files = five.convert(stage)
+            with TemporaryDirectory() as temp:
+                for filename, content in files.items():
+                    (Path(temp) / filename).write_bytes(content)
+                compare(ingest(store, source=Path(temp)), store)
+        else:
+            five.research(stage, store)
 
 
 def simulate() -> None:
-    store = ROOT / "artifacts/online-practice"
+    store = ROOT / "artifacts/online-practice-v2"
     cfg = settings(DEFAULT_CONFIG)
     print("Synthetic daily prices | no broker connection")
     print(f"Paper account opening balance INR {rupees(cfg.cash)}")
@@ -129,14 +140,17 @@ def main(argv: list[str]) -> int:
             raise DataError("DEMO_MODE forbids this private workflow")
         if not argv or argv == ["practice"]:
             simulate()
+        elif argv == ["lab"]:
+            store = ROOT / "artifacts/lab-practice" / provenance()["code_sha256"]
+            compare(ingest(store, seed=20261217, days=365, basket=True), store)
         elif len(argv) == 3 and argv[0] == "init":
             five.initialize(ROOT / "private/indstocks", day(argv[1]), day(argv[2]))
             print("Check private/indstocks against docs/online.md. Existing templates preserved.")
-        elif argv == ["check"] or argv == ["research"]:
+        elif argv in (["check"], ["research"], ["lab-data"]):
             if not sys.stdin.isatty() or os.environ.get("CI"):
                 raise DataError("use a private terminal outside CI")
-            print("Only proceed if your terms permit private cloud use of INDstocks data.")
-            if argv == ["research"]:
+            print("Only proceed if your terms permit this private use of INDstocks data.")
+            if argv != ["check"]:
                 print(
                     "Research stores normalized data here. Confirm retention rights, raw prices, calendar, ISIN history, publication times and actions."
                 )
@@ -147,9 +161,11 @@ def main(argv: list[str]) -> int:
             if argv == ["check"]:
                 probe(today)
             else:
-                research(today)
+                research(today, advanced=argv == ["lab-data"])
         else:
-            raise DataError("usage: bash online.sh [practice | check | init START END | research]")
+            raise DataError(
+                "usage: bash online.sh [practice | check | init START END | research | lab | lab-data]"
+            )
         return 0
     except (ValueError, OSError, ArithmeticError) as err:
         print(f"Stopped. {err}", file=sys.stderr)
