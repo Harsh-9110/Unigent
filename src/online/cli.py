@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 from src.backtest.experiments import Registry, provenance
 from src.backtest.lab import compare
 from src.backtest.report import DEFAULT_CONFIG, settings
+from src.backtest.stress import stress
 from src.backtest.study import rupees, study, windows
 from src.data import five
 from src.data.bundle import ingest, inputs, verify
@@ -143,8 +144,15 @@ def main(argv: list[str]) -> int:
             raise DataError("DEMO_MODE forbids this private workflow")
         if not argv or argv == ["practice"]:
             simulate()
+        elif argv == ["stress"]:
+            stress(ROOT / "artifacts/stress")
         elif argv == ["lab"]:
-            store = ROOT / "artifacts/lab-practice" / provenance()["code_sha256"]
+            meta = provenance()
+            store = (
+                ROOT
+                / "artifacts/lab-practice"
+                / (meta["code_sha256"][:12] + "-" + meta["commit"][:12])
+            )
             compare(ingest(store, seed=20261217, days=365, basket=True), store)
         elif len(argv) == 3 and argv[0] == "init":
             five.initialize(ROOT / "private/indstocks", day(argv[1]), day(argv[2]))
@@ -176,7 +184,7 @@ def main(argv: list[str]) -> int:
                 research(today, advanced=argv == ["lab-data"])
         else:
             raise DataError(
-                "usage: bash online.sh [practice | check | init START END | research | lab | lab-data | forward | forward-status | forward-kill]"
+                "usage: bash online.sh [practice | check | init START END | research | lab | stress | lab-data | forward | forward-status | forward-kill]"
             )
         return 0
     except sqlite3.Error:
