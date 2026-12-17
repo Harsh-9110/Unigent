@@ -158,3 +158,34 @@ def resolve(raw: bytes, names: dict[str, str]) -> dict[str, str]:
     except (ValueError, TypeError, csv.Error, KeyError):
         raise DataError("cannot uniquely verify every NSE EQ symbol and ISIN") from None
     return result
+
+
+def identify(raw: bytes, symbols: list[str]) -> dict[str, str]:
+    """Bootstrap the fixed forward universe from unique EQ master matches."""
+    if (
+        len(symbols) != 5
+        or len(set(symbols)) != 5
+        or any(not re.fullmatch(r"[A-Z0-9&.-]{1,32}", s) for s in symbols)
+    ):
+        raise DataError("enter five distinct NSE trading symbols")
+    names: dict[str, str] = {}
+    try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+        for row in reader:
+            if row["EXCH"] != "NSE" or row["SERIES"] != "EQ":
+                continue
+            symbol = row["TRADING_SYMBOL"].removesuffix("-EQ")
+            if symbol in symbols:
+                isin = row["ISIN"]
+                if (
+                    symbol in names.values()
+                    or isin in names
+                    or not re.fullmatch(r"IN[A-Z0-9]{9}[0-9]", isin)
+                ):
+                    raise DataError("duplicate mapping")
+                names[isin] = symbol
+    except (ValueError, TypeError, csv.Error, KeyError, AttributeError):
+        raise DataError("ambiguous or invalid NSE master") from None
+    if set(names.values()) != set(symbols):
+        raise DataError("cannot match all five NSE EQ symbols")
+    return names

@@ -10,7 +10,7 @@ from src.paper import forward as fw
 
 FIRST = datetime(2026, 12, 17, 16, 0, tzinfo=IST)
 NAMES = {f"INE{i:09}": f"TEST{i}" for i in range(5)}
-PRICES = {i: ("100", "101", "99", "100", "90000") for i in NAMES}
+PRICES: dict[str, tuple[str, ...]] = {i: ("100", "101", "99", "100", "90000") for i in NAMES}
 ACTIONS = (HEADERS["actions.csv"] + "\n").encode()
 
 
@@ -80,3 +80,39 @@ def test_action_history_cannot_be_revised(tmp_path: Path) -> None:
             [date(2026, 12, 19), date(2026, 12, 20)],
         )
     assert fw.latest(path) == last
+
+
+def test_terminal_forward_from_master_to_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    from src.online import daily, indstocks
+
+    master = "EXCH,SECURITY_ID,TRADING_SYMBOL,SERIES,ISIN\n" + "".join(
+        f"NSE,{100 + i},{symbol},EQ,{isin}\n" for i, (isin, symbol) in enumerate(NAMES.items())
+    )
+    paths = []
+
+    def fetch(path: str, token: str) -> bytes:
+        paths.append(path)
+        assert token == "placeholder-credential"
+        if path == indstocks.MASTER:
+            return master.encode()
+        assert path == indstocks.daily_path(
+            [f"NSE_{i}" for i in range(100, 105)], FIRST.date(), FIRST.date()
+        )
+        row = dict(ts=indstocks.midnight(FIRST.date()) // 1000, o=100, h=101, l=99, c=100, v=90000)
+        return json.dumps(
+            dict(success=True, data={f"NSE_{i}": {"candles": [row]} for i in range(100, 105)})
+        ).encode()
+
+    monkeypatch.setattr(indstocks, "fetch", fetch)
+    answers = iter(["15:30", " ".join(NAMES.values()), "YES"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    daily.collect(tmp_path, lambda: "placeholder-credential", lambda: FIRST)
+    daily.collect(tmp_path, lambda: "placeholder-credential", lambda: FIRST)
+    assert len(paths) == 2
+    output = capsys.readouterr().out
+    assert "hold" in output and "optimized" in output and "placeholder-credential" not in output
+    assert all(b"placeholder-credential" not in p.read_bytes() for p in tmp_path.iterdir())

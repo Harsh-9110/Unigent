@@ -3,6 +3,7 @@
 import csv
 import os
 import re
+import sqlite3
 import sys
 import warnings
 from contextlib import closing
@@ -20,10 +21,12 @@ from src.data.bundle import ingest, inputs, verify
 from src.data.market import sessions, universe
 from src.data.records import HEADERS, IST, DataError, day
 from src.execution.charges import Schedule
+from src.paper import forward
 from src.paper.broker import PaperBroker
 from src.paper.feed import ReplayFeed
 from src.strategy.interface import MovingAverage
 
+from . import daily
 from . import indstocks as feed
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -146,7 +149,13 @@ def main(argv: list[str]) -> int:
         elif len(argv) == 3 and argv[0] == "init":
             five.initialize(ROOT / "private/indstocks", day(argv[1]), day(argv[2]))
             print("Check private/indstocks against docs/online.md. Existing templates preserved.")
-        elif argv in (["check"], ["research"], ["lab-data"]):
+        elif argv in (["forward-status"], ["forward-kill"]):
+            daily.show(
+                forward.status(
+                    ROOT / "private/forward" / daily.JOURNAL, kill=argv == ["forward-kill"]
+                )
+            )
+        elif argv in (["check"], ["research"], ["lab-data"], ["forward"]):
             if not sys.stdin.isatty() or os.environ.get("CI"):
                 raise DataError("use a private terminal outside CI")
             print("Only proceed if your terms permit this private use of INDstocks data.")
@@ -156,7 +165,10 @@ def main(argv: list[str]) -> int:
                 )
             if input("Type YES to confirm or Enter to cancel (no token here): ") != "YES":
                 raise DataError("cancelled before authentication")
-            # The outer adapter excludes today's unfinished session. Simulations never use this clock.
+            if argv == ["forward"]:
+                daily.collect(ROOT / "private/forward", secret, lambda: datetime.now(IST))
+                return 0
+            # Historical research excludes today's unfinished session.
             today = datetime.now(IST).date()
             if argv == ["check"]:
                 probe(today)
@@ -164,9 +176,14 @@ def main(argv: list[str]) -> int:
                 research(today, advanced=argv == ["lab-data"])
         else:
             raise DataError(
-                "usage: bash online.sh [practice | check | init START END | research | lab | lab-data]"
+                "usage: bash online.sh [practice | check | init START END | research | lab | lab-data | forward | forward-status | forward-kill]"
             )
         return 0
+    except sqlite3.Error:
+        print(
+            "Stopped. Private database unavailable or damaged. Preserve the journal.",
+            file=sys.stderr,
+        )
     except (ValueError, OSError, ArithmeticError) as err:
         print(f"Stopped. {err}", file=sys.stderr)
     except (KeyboardInterrupt, EOFError):
