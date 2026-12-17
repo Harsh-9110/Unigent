@@ -70,3 +70,19 @@ def test_optimizer_prices_covariance_and_keeps_cash() -> None:
     assert allocate({"a": 1}, {"a": (100,) * 22}) == {"a": 30}
     weights = allocate(dict.fromkeys("abcde", 100), dict.fromkeys("abcde", (100,) * 22))
     assert sum(weights.values()) == 85 and max(weights.values()) == 30
+
+
+def test_rotation_never_spends_future_sale_proceeds() -> None:
+    from dataclasses import replace
+
+    up = list(range(80, 101))
+    down = list(reversed(up))
+    v = replace(
+        view({"A": up, "B": up, "C": down}),
+        positions={"A": 10, "B": 10, "C": 200},
+        available_cash=1_000_000,
+    )
+    strategy = Active("trend", 10_000_000)
+    # 85% of INR 10,000 settled cash funds 42 shares each at INR 100.
+    assert strategy.on_close(v) == {"A": 52, "B": 52, "C": 0}
+    assert strategy.on_close(replace(v, available_cash=0)) == {"A": 10, "B": 10, "C": 0}

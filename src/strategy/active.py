@@ -62,4 +62,12 @@ class Active:
             else {i: signal(self.rule, h) for i, h in histories.items()}
         )
         weights = allocate(scores, histories) if self.rule == "optimized" else ranked(scores)
-        return {i: self.cash * weights[i] // (100 * price) for i, price in view.closes.items()}
+        targets = {i: self.cash * weights[i] // (100 * price) for i, price in view.closes.items()}
+        # Scale incremental buys together. Sells release no cash at this decision.
+        buys = {i: max(0, target - view.positions.get(i, 0)) for i, target in targets.items()}
+        required = sum(qty * view.closes[i] for i, qty in buys.items())
+        budget = max(0, view.available_cash) * 85 // 100
+        if required > budget:
+            for i, qty in buys.items():
+                targets[i] -= qty - qty * budget // required
+        return targets

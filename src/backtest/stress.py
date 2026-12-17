@@ -20,7 +20,7 @@ from .report import persist
 from .result import encode
 from .study import rupees
 
-SEEDS = tuple(range(81000, 81024))
+SEEDS = tuple(range(82000, 82024))
 GIB = 1024**3
 
 
