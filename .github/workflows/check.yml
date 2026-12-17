@@ -74,3 +74,6 @@ jobs:
       - run: python -m pip install uv==0.13.13
       - run: .\research.cmd init --start 2025-01-01 --end 2025-04-10
       - run: uv run --locked pytest -q tests/integration/test_five.py
+      - run: .\online.cmd lab
+      - run: uv run --locked pytest -q tests/unit/test_active.py tests/unit/test_stress.py tests/integration/test_forward.py
+      - run: .\online.cmd stress
