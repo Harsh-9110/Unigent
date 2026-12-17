@@ -32,7 +32,7 @@ Use the Windows launcher or replace it with `bash online.sh` in the browser term
 
 ## How to read the results
 
-Each method starts with ₹1,00,000 virtual cash per fold. The benchmark buys whole shares at equal budgets using up to 85% of starting cash and holds. The target portfolios rebalance every fifth session with a 30% per-name and 85% aggregate target relative to initial capital. These are sizing budgets. Market movements can push actual exposures above them. Orders face existing protections, participation, cash, settlement and daily risk checks. A rejected rotation can leave cash idle until the next signal.
+Each method starts with ₹1,00,000 virtual cash per fold. The benchmark buys whole shares at equal budgets using up to 85% of starting cash and holds. The target portfolios rebalance every fifth session with a 30% per-name and 85% aggregate target relative to initial capital. New purchases share 85% of currently available cash, scaled proportionally and rounded down when necessary. Sales do not fund buys at the same decision. These are sizing budgets. Market movements can push actual exposures above them. Orders face existing protections, participation, cash, settlement and daily risk checks. A rejected rotation can leave cash idle until the next signal.
 
 | Method | Signal |
 | --- | --- |
@@ -46,11 +46,24 @@ Ridge uses bounded 1, 5 and 15-session returns and the average absolute daily mo
 
 `lab` uses seed 20261217. Each synthetic path covers 365 calendar days and five fictional names. The first 40% supplies initial history. Four independent flat-start validation windows cover the next 40%. Add daily P&L across windows, without compounding across restarts or assuming liquidation at each boundary. The last fifth stays locked. The lab freezes a validation-only report and offers no final-test or deployment switch. All methods see the same sessions. See [execution assumptions](../configs/simulation.toml) and [rates](../configs/india.toml). Ratios use 252 sessions per year and zero risk-free return.
 
-`stress` repeats the comparison on seeds 81000–81023. Each trial has its own SQLite registry and traces in `artifacts/stress`. The summary retains all outcomes, including losses. Workers are bounded by detected CPUs, 24 tasks and estimated available memory after reserving 1 GiB and allowing 512 MiB per worker. This heuristic cannot guarantee peak memory. One worker is the fallback. Allow at least 1 GiB free disk. No GPU package is required. Worker count never changes seeds or result order.
+`stress` repeats the comparison on seeds 82000–82023. Each trial has its own SQLite registry and traces in `artifacts/stress`. The summary retains all outcomes, including losses. Workers are bounded by detected CPUs, 24 tasks and estimated available memory after reserving 1 GiB and allowing 512 MiB per worker. This heuristic cannot guarantee peak memory. One worker is the fallback. Allow at least 1 GiB free disk. No GPU package is required. Worker count never changes seeds or result order.
 
-### Recorded synthetic run
+### Fresh synthetic run after correcting purchase sizing
 
 Counts are out of 24. Net P&L uses 1× proxy costs. The stress column requires positive net and a win over hold at 1×, 2× and 1× with an extra session of delay. Both arms must have fills with no partial orders, rejections or halts in those scenarios. Pending or cancelled orders can still occur. The median rounds down to the paise.
+
+| Method | Positive | Beat hold | Passed stress | Median INR | Worst INR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| hold | 9 | — | — | −3,089.69 | −14,289.92 |
+| trend | 11 | 10 | 2 | −762.85 | −10,549.18 |
+| breakout | 9 | 13 | 0 | −2,220.79 | −7,611.71 |
+| pullback | 7 | 14 | 1 | −1,308.44 | −4,991.74 |
+| ridge | 4 | 7 | 0 | −3,600.16 | −9,550.34 |
+| optimized | 4 | 7 | 0 | −3,513.78 | −10,099.69 |
+
+### Earlier diagnostic run
+
+Commit `6969627` used seeds 81000–81023. The gateway rejected 363 purchases at 1× for insufficient available cash. The original results below are retained so the design change is visible. Changes in performance across the two tables do not isolate the sizing effect because the seeds changed too.
 
 | Method | Positive | Beat hold | Passed stress | Median INR | Worst INR |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -60,6 +73,8 @@ Counts are out of 24. Net P&L uses 1× proxy costs. The stress column requires p
 | pullback | 12 | 15 | 3 | −66.10 | −10,268.87 |
 | ridge | 5 | 9 | 0 | −3,429.26 | −13,324.68 |
 | optimized | 7 | 9 | 0 | −2,183.69 | −9,152.31 |
+
+Replaying those same 24 seeds with corrected sizing reduced normal-cost rejections from 363 to zero. Trend passed the stress screen on 5 of those 24 development trials with median net ₹727.81. The fresh batch above had zero normal-cost rejections too, but trend passed only twice, with negative median net. Treat the earlier seeds as development data.
 
 Think of the stress test as a driving simulator. It can expose failures under controlled conditions. Only observations from the actual market can measure how these strategies behave there.
 

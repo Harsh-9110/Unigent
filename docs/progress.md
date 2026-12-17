@@ -83,3 +83,7 @@ Added five strategy variants, pooled ridge, constrained risk allocation, 24-seed
 Private forward tracking accepts a newly completed day and reconciles six simulated accounts. Tests cover a fictional master and candles, secret handling, duplicates, missed and stale observations, crash rollback, action revisions, restart, journal corruption and permanent stop. The public site is unchanged. No real account authenticated. Real data permission, corporate action completeness, publication timing, account-specific costs and forward results remain unverified.
 
 Local Linux `make check` passed 231 tests with one Starlette test client deprecation warning. Formatting, lint, static type checks and dashboard checks passed. Re-run `bash online.sh lab` or `.\online.cmd stress` without credentials. New Windows CI steps exercise both launchers' underlying workflows using synthetic data.
+
+### Cash sizing follow-up
+
+The first Windows and Linux CI jobs passed on `6969627`. The cash-aware regression test failed on the original sizing. After the change, `make check` passed 232 tests with the same warning. Replaying the original 24 markets at normal costs reduced cash rejections from 363 to zero. The new default seeds 82000–82023 also produced zero rejections at normal costs. Every strategy had negative median net P&L in that fresh batch. No winner selected.
