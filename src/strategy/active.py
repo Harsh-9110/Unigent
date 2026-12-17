@@ -5,9 +5,10 @@ from fractions import Fraction
 from typing import ClassVar
 
 from .interface import View
+from .optimize import allocate
 from .ridge import predict
 
-RULES = ("trend", "breakout", "pullback", "ridge")
+RULES = ("trend", "breakout", "pullback", "ridge", "optimized")
 
 
 def bps(last: int, first: int) -> int:
@@ -57,8 +58,8 @@ class Active:
             raise ValueError("adjusted price below signal precision")
         scores = (
             predict(histories)
-            if self.rule == "ridge"
+            if self.rule in ("ridge", "optimized")
             else {i: signal(self.rule, h) for i, h in histories.items()}
         )
-        weights = ranked(scores)
+        weights = allocate(scores, histories) if self.rule == "optimized" else ranked(scores)
         return {i: self.cash * weights[i] // (100 * price) for i, price in view.closes.items()}

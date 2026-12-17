@@ -55,3 +55,18 @@ def test_ridge_uses_executable_labels_only() -> None:
     assert scores["rise"] > 0 > scores["fall"]
     assert scores == predict(dict(reversed(list(data.items()))))
     assert predict({"a": h}) == {"a": 0}
+
+
+def test_optimizer_prices_covariance_and_keeps_cash() -> None:
+    from src.strategy.optimize import allocate
+
+    a = (100, 103) * 11
+    b = (103, 100) * 11
+    forecasts = {"a": 50, "b": 50, "z": -10}
+    crowded = allocate(forecasts, {"a": a, "b": a, "z": a})
+    hedged = allocate(forecasts, {"a": a, "b": b, "z": a})
+    assert sum(crowded.values()) < sum(hedged.values()) <= 60
+    assert hedged["z"] == 0
+    assert allocate({"a": 1}, {"a": (100,) * 22}) == {"a": 30}
+    weights = allocate(dict.fromkeys("abcde", 100), dict.fromkeys("abcde", (100,) * 22))
+    assert sum(weights.values()) == 85 and max(weights.values()) == 30
