@@ -1,12 +1,14 @@
 # Unigent · SIMULATED
 
-**[Open in GitHub Codespaces](https://codespaces.new/Harsh-9110/Unigent/tree/phase-8a-online)** · Run `bash online.sh` in the browser terminal to start with virtual capital and fictional prices. [Online guide and privacy limits](docs/online.md)
+**[Windows and Codespaces walkthrough](docs/forward.md)** · Run `lab` for five strategies versus buy-and-hold, `stress` for 24 parallel synthetic trials or `forward` for manual daily observations. All accounts use virtual funds. Real profitability remains unverified.
+
+**[Open in GitHub Codespaces](https://codespaces.new/Harsh-9110/Unigent/tree/phase-8b-paper)** · Run `bash online.sh` in the browser terminal to start with virtual capital and fictional prices. [Online guide and privacy limits](docs/online.md)
 
 [Open the read-only demo](https://demo.unigent.me) · [Three-minute walkthrough](docs/demo_script.md) · [Release checks](docs/release.md)
 **Windows private research** · [Run the five-stock study](docs/nse_windows.md) using your own permitted CSVs or ZIPs. Start with validation and leave the final period locked.
 
 
-Unigent is a local lab for testing trading ideas under Indian cash-equity assumptions. Follow a decision from the price visible at the time through order acceptance, execution, settlement and the cash journal. All trades are simulated. There is no connection to a live broker.
+Unigent is a local lab for testing trading ideas under Indian cash-equity assumptions. Follow a decision from the price visible at the time through order acceptance, execution, settlement and the cash journal. All trades are simulated. An optional private INDstocks connector reads prices and identifiers. No broker order endpoint is implemented.
 
 **Start with a loss.** In the public example, a moving-average rule finishes ₹232.12 below its ₹1,00,000 starting balance. Select **Compare** to see why trade count and fees matter, then find O592 under **Orders** and **Fills** to distinguish the price limit from the execution price. Both reports come from the engine on the same 71 fictional sessions with seed 42 and 1× costs.
 

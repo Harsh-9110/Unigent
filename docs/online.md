@@ -2,7 +2,7 @@
 
 ## First run without an account token
 
-1. Open [Unigent in GitHub Codespaces](https://codespaces.new/Harsh-9110/Unigent/tree/phase-8a-online). Confirm the repository, branch `phase-8a-online` and personal billing owner. Select the smallest available machine. Check the [included usage and spending controls](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) first. Cancel if GitHub requires paid use you do not want.
+1. Open [Unigent in GitHub Codespaces](https://codespaces.new/Harsh-9110/Unigent/tree/phase-8b-paper). Confirm the repository, branch `phase-8b-paper` and personal billing owner. Select the smallest available machine. Check the [included usage and spending controls](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) first. Cancel if GitHub requires paid use you do not want.
 2. Choose **Create codespace**. In the browser editor, select **Terminal → New Terminal**. Type the following command in the terminal.
 
 ```bash
@@ -11,17 +11,13 @@ bash online.sh
 
 The launcher installs uv inside the workspace if missing and uses the locked dependencies with Python 3.12. Nothing needs installing on your computer. There is no web server, forwarded port, account login to INDmoney or broker token in this first run.
 
-The first result replays a ₹1,00,000 paper account through 71 fictional daily sessions, then checks that its journal and balances agree on restart. The second result runs a separate seeded study, compares strategy and benchmark at three cost levels and keeps the final period locked. Treat the two as separate experiments. Repeating the same command reopens the paper account. It does not add another 71 sessions. The practice files are under `artifacts/online-practice`.
+The first result replays a ₹1,00,000 paper account through 71 fictional daily sessions, then checks that its journal and balances agree on restart. The second result runs a separate seeded study, compares strategy and benchmark at three cost levels and keeps the final period locked. Treat the two as separate experiments. Repeating the same command reopens the paper account. It does not add another 71 sessions. The practice files are under `artifacts/online-practice-v2`.
 
 **When finished**, use [Your codespaces](https://github.com/codespaces) → **… → Stop codespace**. Resume that same workspace for the next session. Closing a tab can leave compute running. Stored work can still count towards usage. [Inactive codespaces can be deleted](https://docs.github.com/en/codespaces/troubleshooting/troubleshooting-included-usage). This is an interactive session with no unattended trading or daily job. Preserve permitted research evidence, including the complete registry and matching code revision, in private storage before deletion. Losing the registry does not make previously viewed sessions unseen.
 
 ## Optional private INDstocks check
 
-INDmoney [describes backtesting](https://www.indmoney.com/algo-trading). I could not verify express permission for processing a token in a third-party cloud workspace, retaining market data there or running private forward paper trading. Check the current agreement and obtain clarification from support before using the relevant option. Suggested message for the account holder follows.
-
-> May I use the INDstocks historical daily NSE API in my personal, unshared GitHub Codespace, retain normalized daily bars privately there for backtesting and simulate trades for myself with virtual funds? Are the daily prices raw or adjusted for splits, bonuses or dividends? Do you publish the time at which the completed daily candle was available?
-
-Keep using practice mode while that is unresolved. The [public demonstration](https://demo.unigent.me) always uses synthetic data. Never put credentials in chat, screenshots, environment files, a GitHub issue, Actions, a shared terminal or the public demo.
+Use only environments and storage covered by your account terms. Cloud retention and raw price adjustment conventions remain unverified. No email is required by this workflow. The [Windows and forward guide](forward.md) covers local use, strategy comparisons and daily observations. The [public demonstration](https://demo.unigent.me) uses only fictional prices.
 
 After confirming private cloud use, review the exact branch and its code before handling any account token. Use your own unshared Codespace without untrusted extensions or agents. Run the following command.
 
@@ -59,6 +55,6 @@ Review the consent message before entering a hidden token. The original response
 
 ## Boundaries
 
-The [broker authentication guide](https://api-docs.indstocks.com/Users/) distinguishes read operations from order placement. The connector allows only HTTPS GET requests to the [equity master](https://api-docs.indstocks.com/instruments/) and [daily historical prices](https://api-docs.indstocks.com/historicalData/). It refuses redirects and unattended token entry. It has no order, funds or account endpoints. The clock is read only by the external adapter to exclude today. The simulation runs from recorded events.
+The [broker authentication guide](https://api-docs.indstocks.com/Users/) distinguishes read operations from order placement. The connector allows only HTTPS GET requests to the [equity master](https://api-docs.indstocks.com/instruments/) and [daily historical prices](https://api-docs.indstocks.com/historicalData/). It refuses redirects and unattended token entry. It has no order, funds or account endpoints. The external adapter excludes today from historical research and records receipt for a verified forward close. The simulation runs from recorded events.
 
 The broker has no test sandbox. Tests use fictional responses. The online launcher runs in the browser terminal. It does not publish the private React dashboard or connect the public site to your account.

@@ -122,7 +122,8 @@ def test_demo_or_unattended_never_prompts(monkeypatch: pytest.MonkeyPatch) -> No
     with pytest.raises(DataError, match="terminal"):
         cli.secret()
     monkeypatch.setenv("DEMO_MODE", "1")
-    assert cli.main(["check"]) == 1
+    for option in ("check", "lab-data", "forward", "forward-status", "forward-kill"):
+        assert cli.main([option]) == 1
 
 
 def test_probe_never_saves_or_prints_prices(
@@ -137,19 +138,20 @@ def test_probe_never_saves_or_prints_prices(
     assert "1 daily" in result.out and "fictional" not in str(result) and "101" not in result.out
 
 
+@pytest.mark.parametrize("advanced", [False, True])
 def test_five_from_indstocks_to_locked_research(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, advanced: bool
 ) -> None:
     meta = tmp_path / "private" / "indstocks"
     meta.mkdir(parents=True)
-    source = generate(42)
+    source = generate(42, days=185 if advanced else 100)
     (meta / "calendar.csv").write_bytes(source["calendar.csv"])
     (meta / "actions.csv").write_bytes(source["actions.csv"].splitlines()[0] + b"\n")
     ids = [f"INE{i:08d}1" for i in range(5)]
     with (meta / "instruments.csv").open("w") as f:
         f.write("instrument_id,symbol,series,valid_from,valid_to\n")
         for i, isin in enumerate(ids):
-            f.write(f"{isin},TEST{i},EQ,2025-01-01,2025-04-10\n")
+            f.write(f"{isin},TEST{i},EQ,2025-01-01,2025-12-31\n")
     master = "EXCH,SECURITY_ID,TRADING_SYMBOL,SERIES,ISIN\n" + "".join(
         f"NSE,{700 + i},TEST{i},EQ,{isin}\n" for i, isin in enumerate(ids)
     )
@@ -172,12 +174,16 @@ def test_five_from_indstocks_to_locked_research(
     store = tmp_path / "artifacts" / "datasets"
     data["NSE_700"]["candles"].pop()
     with pytest.raises(DataError, match="calendar"):
-        cli.research(date(2025, 5, 1))
+        cli.research(date(2025, 8, 1), advanced=advanced)
     assert not store.exists()
     data["NSE_700"]["candles"].append(candle(days[-1]))
-    cli.research(date(2025, 5, 1))
+    cli.research(date(2025, 8, 1), advanced=advanced)
     report = json.loads(next((store / "reports").glob("*.json")).read_bytes())
-    assert report["stage"] == "validation" and report["locked"]
+    if advanced:
+        assert report["variants"] == 5 and report["plan"]["source"] == "private_csv"
+        assert report["metrics"]["hold"]["1x"]["fills"] > 0
+    else:
+        assert report["stage"] == "validation" and report["locked"]
     with closing(sqlite3.connect(store / "experiments.sqlite3")) as db:
         kinds = {r[0] for r in db.execute("SELECT kind FROM events")}
     assert "frozen" in kinds and not {"consumed", "exposed"} & kinds

@@ -75,3 +75,11 @@ Use [the Windows instructions](nse_windows.md) with permitted local exports. No 
 ## Phase 8A · browser terminal and daily market data
 
 The [online launcher](online.md) replays a synthetic paper account and runs an independent locked study. The seed-42 replay reconciled 19 fills across 71 sessions and closed at ₹99,767.88 on ₹1,00,000 starting capital. Local `make check` passed 219 tests with one test-client deprecation warning. The 22 new tests include repeat runs, credential and endpoint restrictions, incomplete responses and a fictional five-stock request through locked validation. No live broker token was used. Real account connectivity, cloud data rights, price adjustments and forward paper performance remain unverified.
+
+## Phase 8B · synthetic comparisons and private daily paper tracking
+
+Added five strategy variants, pooled ridge, constrained risk allocation, 24-seed CPU stress runs and a Windows launcher. The [guide](forward.md) gives commands, methodology, results and limits. The fixed synthetic run used nine cloud workers. Breakout and pullback each passed the cost and execution screen in three out of 24 markets. No candidate has demonstrated reliable profitability.
+
+Private forward tracking accepts a newly completed day and reconciles six simulated accounts. Tests cover a fictional master and candles, secret handling, duplicates, missed and stale observations, crash rollback, action revisions, restart, journal corruption and permanent stop. The public site is unchanged. No real account authenticated. Real data permission, corporate action completeness, publication timing, account-specific costs and forward results remain unverified.
+
+Local Linux `make check` passed 231 tests with one Starlette test client deprecation warning. Formatting, lint, static type checks and dashboard checks passed. Re-run `bash online.sh lab` or `.\online.cmd stress` without credentials. New Windows CI steps exercise both launchers' underlying workflows using synthetic data.

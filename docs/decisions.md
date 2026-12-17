@@ -70,3 +70,10 @@ Review both historical contents and paths. A checksum-shaped scanner hit is exem
 ## Phase 8A · browser workspace
 
 Use a user-controlled browser terminal with no forwarded port. Keep synthetic practice separate from the private data store. Default to credential-free replay. Restrict network access in the adapter to two fixed INDstocks read endpoints, disallow redirects and require hidden input. Never load credentials from arguments, environment files or CI. Require explicit confirmation before cloud access. Keep publication times independent of broker candle timestamps. Match dated symbols against ISINs and a complete, independently supplied calendar. Preserve the existing validation-first protocol. No order placement or changes to the public demo.
+
+## Phase 8B · multiple hypotheses and observed sessions
+
+- Freeze the candidate list and comparison windows before simulation. Record negative results and incomplete executions. Keep the final fifth locked. Do not automatically select a winner.
+- Keep the rolling model and covariance allocator deterministic and CPU-only. Parallelise independent synthetic seeds with separate stores, preserving the order of reports. No paid services or new dependencies.
+- Use manual completed daily reads in a private terminal. Pin the universe, verify previous trace bytes, reject revisions and commit the six paper accounts together. Keep forward actions independent of the retrospective dataset.
+- Historical errors in charge coverage still stop research. Forward figures use a separately named, frozen scenario. Any future real-money project requires separate review, broker verification and explicit authorization.
